@@ -162,6 +162,8 @@ namespace Espectros.EditorTools
             var keys = GetOrAdd<DebugKeys>(sys);
             Set(keys, "invisibleType", a.invisibleGhost);
             GetOrAdd<AudioManager>(sys);
+            var throwDebug = GetOrAdd<ThrowDebugView>(sys);
+            Set(throwDebug, "lineMaterial", a.debugSpot);
             GetOrAdd<ScoreManager>(sys);
 
             // Fase 3: pelota, estrellas y sonar

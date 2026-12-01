@@ -28,6 +28,11 @@ namespace Espectros
             furnitureLayer = Layers.Furniture;
             var sc = GetComponent<SphereCollider>();
             radius = sc.radius * Mathf.Max(transform.lossyScale.x, 0.0001f);
+            // Solo choca con la habitación (mesh y muebles) y los fantasmas: así no rebota en los colliders
+            // de las manos de la plantilla al salir de la palma
+            int keep = Layers.SceneMeshMask | (1 << Layers.Furniture) | Layers.GhostMask;
+            rb.excludeLayers = ~keep;
+            sc.excludeLayers = ~keep;
         }
 
         public void Launch(BallThrower thrower, Vector3 position, Vector3 velocity, float lifetime)
@@ -42,7 +47,18 @@ namespace Espectros
             rb.angularVelocity = Vector3.zero;
             despawnAt = Time.time + lifetime;
             slowSince = -1f;
+            launchTime = Time.time;
+            firstHit = true;
+            LastPath.Clear();
+            LastPath.Add(position);
+            LastHits.Clear();
         }
+
+        // Recorrido y choques de la última pelota (para la vista de depuración)
+        public static readonly System.Collections.Generic.List<Vector3> LastPath = new System.Collections.Generic.List<Vector3>();
+        public static readonly System.Collections.Generic.List<Vector3> LastHits = new System.Collections.Generic.List<Vector3>();
+        float launchTime;
+        bool firstHit;
 
         void Update()
         {
@@ -60,6 +76,13 @@ namespace Espectros
         void OnCollisionEnter(Collision c)
         {
             int layer = c.gameObject.layer;
+            if (LastHits.Count < 20) LastHits.Add(c.GetContact(0).point);
+            if (firstHit)
+            {
+                firstHit = false;
+                Debug.Log($"[Espectros] Pelota: primer choque con '{c.collider.name}' (capa {LayerMask.LayerToName(layer)}) " +
+                          $"a {Time.time - launchTime:0.00} s de lanzarla");
+            }
             if (layer != sceneMeshLayer && layer != furnitureLayer) return;
             Bounces++;
             if (Time.time - lastBounceSound > 0.05f && AudioManager.Instance != null)
@@ -76,6 +99,7 @@ namespace Espectros
         {
             if (!Active) return;
             Vector3 pos = rb.position;
+            if (LastPath.Count < 200) LastPath.Add(pos);
             Vector3 d = pos - lastPos;
             float dist = d.magnitude;
             if (dist > 0.0001f && Physics.SphereCast(lastPos, radius * 1.5f, d / dist, out var hit, dist,

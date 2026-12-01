@@ -20,6 +20,8 @@ namespace Espectros
 
         public int Balls { get; private set; }
         public event Action Thrown;
+        // Para la depuración: origen, dirección de la mano, dirección final y velocidad
+        public event Action<Vector3, Vector3, Vector3, float> ThrowDebug;
         public event Action Changed;
 
         readonly Queue<Ball> pool = new Queue<Ball>();
@@ -77,7 +79,9 @@ namespace Espectros
             // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma travieso
             Vector3 dir = AimAssist.ThrowDirection(origin, velocity,
                 g => g.Type != null && g.Type.weakness == GhostWeakness.Ball && g.IsSeenByPlayer());
-            Throw(origin, dir * speed);
+            ThrowDebug?.Invoke(origin, velocity.normalized, dir, speed);
+            // Nace unos centímetros por delante de la mano para no chocar con ella
+            Throw(origin + dir * 0.08f, dir * speed);
         }
 
         void Update()

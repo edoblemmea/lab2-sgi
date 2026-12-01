@@ -43,6 +43,12 @@ namespace Espectros
         readonly bool[] detectorFist = new bool[2];   // puño según la forma de XR Hands
         readonly bool[] gripClosed = new bool[2];     // puño según la distancia de los dedos a la palma
         readonly bool[] wasTracked = new bool[2];
+        readonly float[] gripDistance = new float[2];
+
+        // Para la vista de depuración
+        public float GripDistance(HandSide side) => gripDistance[(int)side];
+        public bool IsHoldingFist(HandSide side) => holding[(int)side] && holdKind[(int)side] == ThrowKind.Fist;
+        public bool IsHoldingPinch(HandSide side) => holding[(int)side] && holdKind[(int)side] == ThrowKind.Pinch;
         float lastClapTime = -10f;
 
         // Historial corto de cada palma (posición y velocidad): el lanzamiento usa la velocidad máxima reciente
@@ -195,6 +201,7 @@ namespace Espectros
             }
             if (n < 3) return;
             float avg = sum / n;
+            gripDistance[h] = avg;
             if (gripClosed[h] && avg > s.fistOpenDistance) gripClosed[h] = false;
             else if (!gripClosed[h] && avg < s.fistCloseDistance) gripClosed[h] = true;
         }

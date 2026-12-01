@@ -160,9 +160,9 @@ namespace Espectros
         [Tooltip("Tiempo del recorrido de la mano que se usa para la dirección del lanzamiento (s)")]
         public float throwDirectionWindow = 0.15f;
         [Tooltip("Puño cerrado si la distancia media de las puntas de los dedos a la palma es menor que esto (m)")]
-        public float fistCloseDistance = 0.075f;
+        public float fistCloseDistance = 0.085f;
         [Tooltip("Mano abierta (suelta la pelota) si esa distancia es mayor que esto (m)")]
-        public float fistOpenDistance = 0.095f;
+        public float fistOpenDistance = 0.105f;
 
         [Header("Puntos")]
         public int killScore = 100;
@@ -210,7 +210,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 5;
+        const int CurrentVersion = 6;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -253,6 +253,13 @@ namespace Espectros
                 // Charcos 1 cm por encima de la superficie: a 3 mm se perdían por la precisión de profundidad
                 liquidSurfaceOffset = 0.01f;
                 maxPuddles = 30;
+            }
+            if (settingsVersion < 6)
+            {
+                // Gesto de la pelota: mano medio cerrada (como sujetando una pelota); el puño apretado tapa
+                // los dedos a las cámaras y el seguimiento falla
+                fistCloseDistance = 0.085f;
+                fistOpenDistance = 0.105f;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
