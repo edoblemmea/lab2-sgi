@@ -155,6 +155,14 @@ namespace Espectros
         [Range(0f, 1f)] public float flashlightGazeBlend = 0.4f;
         [Tooltip("Ventana para medir la velocidad del lanzamiento: se usa la máxima de este tiempo (s)")]
         public float throwVelocityWindow = 0.15f;
+        [Tooltip("Velocidad mínima de la mano para que cuente como lanzamiento (m/s)")]
+        public float throwMinSpeed = 0.9f;
+        [Tooltip("Tiempo del recorrido de la mano que se usa para la dirección del lanzamiento (s)")]
+        public float throwDirectionWindow = 0.15f;
+        [Tooltip("Puño cerrado si la distancia media de las puntas de los dedos a la palma es menor que esto (m)")]
+        public float fistCloseDistance = 0.075f;
+        [Tooltip("Mano abierta (suelta la pelota) si esa distancia es mayor que esto (m)")]
+        public float fistOpenDistance = 0.095f;
 
         [Header("Puntos")]
         public int killScore = 100;

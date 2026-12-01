@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.XR.Hands;
 
 namespace Espectros
 {
@@ -16,8 +17,7 @@ namespace Espectros
         [SerializeField] HandTracker tracker;
 
         [Header("Lanzamiento")]
-        [Tooltip("Velocidad mínima de la palma (m/s) al abrir la mano para contar como lanzamiento")]
-        [SerializeField] float throwMinSpeed = 1.2f;
+        // La velocidad mínima del lanzamiento está en GameSettings (Throw Min Speed)
         [Tooltip("Segundos tras soltar el puño o el pellizco en los que se acepta el lanzamiento")]
         [SerializeField] float throwWindow = 0.25f;
 
@@ -38,21 +38,32 @@ namespace Espectros
 
         readonly bool[] holding = new bool[2];
         readonly ThrowKind[] holdKind = new ThrowKind[2];
+        readonly float[] holdStart = new float[2];
         readonly float[] releaseDeadline = { -1f, -1f };
+        readonly bool[] detectorFist = new bool[2];   // puño según la forma de XR Hands
+        readonly bool[] gripClosed = new bool[2];     // puño según la distancia de los dedos a la palma
+        readonly bool[] wasTracked = new bool[2];
         float lastClapTime = -10f;
 
-        // Historial corto de la velocidad de cada palma: el lanzamiento usa la máxima reciente,
-        // no la del instante en que se abre la mano (para entonces la mano ya está frenando)
-        const int HistorySize = 30;
+        // Historial corto de cada palma (posición y velocidad): el lanzamiento usa la velocidad máxima reciente
+        // y la dirección del recorrido, no los valores del instante en que se abre la mano (ya está frenando)
+        const int HistorySize = 40;
         readonly Vector3[,] velHistory = new Vector3[2, HistorySize];
-        readonly float[,] velTime = new float[2, HistorySize];
-        readonly int[] velNext = new int[2];
+        readonly Vector3[,] posHistory = new Vector3[2, HistorySize];
+        readonly float[,] histTime = new float[2, HistorySize];
+        readonly int[] histNext = new int[2];
 
-        void RecordVelocity(int h)
+        static readonly XRHandJointID[] Tips =
+            { XRHandJointID.IndexTip, XRHandJointID.MiddleTip, XRHandJointID.RingTip, XRHandJointID.LittleTip };
+
+        void Record(int h)
         {
-            velHistory[h, velNext[h]] = tracker.PalmVelocity((HandSide)h);
-            velTime[h, velNext[h]] = Time.time;
-            velNext[h] = (velNext[h] + 1) % HistorySize;
+            var side = (HandSide)h;
+            int i = histNext[h];
+            velHistory[h, i] = tracker.PalmVelocity(side);
+            posHistory[h, i] = tracker.PalmPose(side).position;
+            histTime[h, i] = Time.time;
+            histNext[h] = (i + 1) % HistorySize;
         }
 
         Vector3 PeakVelocity(int h, float window)
@@ -60,10 +71,28 @@ namespace Espectros
             Vector3 best = Vector3.zero;
             for (int i = 0; i < HistorySize; i++)
             {
-                if (Time.time - velTime[h, i] > window) continue;
+                if (Time.time - histTime[h, i] > window) continue;
                 if (velHistory[h, i].sqrMagnitude > best.sqrMagnitude) best = velHistory[h, i];
             }
             return best;
+        }
+
+        // Último punto conocido y dirección del recorrido de la mano en los últimos 'window' segundos
+        bool RecentPath(int h, float window, out Vector3 last, out Vector3 dir)
+        {
+            int newest = (histNext[h] - 1 + HistorySize) % HistorySize;
+            last = posHistory[h, newest];
+            float tNewest = histTime[h, newest];
+            int oldest = newest;
+            for (int k = 1; k < HistorySize; k++)
+            {
+                int i = (newest - k + HistorySize) % HistorySize;
+                if (histTime[h, i] <= 0f || tNewest - histTime[h, i] > window) break;
+                oldest = i;
+            }
+            Vector3 d = last - posHistory[h, oldest];
+            dir = d.sqrMagnitude > 0.0004f ? d.normalized : Vector3.zero; // menos de 2 cm: no fiable
+            return Time.time - tNewest < 0.5f;
         }
 
         void Awake()
@@ -76,16 +105,20 @@ namespace Espectros
         public void PalmForwardPerformed() { FlashlightActive = true; FlashlightGesture?.Invoke(true); Show("Linterna ON"); }
         public void PalmForwardEnded() { FlashlightActive = false; FlashlightGesture?.Invoke(false); Show("Linterna OFF"); }
 
-        public void FistPerformed(int hand) => StartHold(hand, ThrowKind.Fist);
-        public void FistEnded(int hand) => Release(hand, ThrowKind.Fist);
+        // El puño se detecta de dos formas (la forma de XR Hands y la distancia de los dedos);
+        // vale con cualquiera de las dos, así se pierden menos lanzamientos
+        public void FistPerformed(int hand) { if (hand is 0 or 1) detectorFist[hand] = true; }
+        public void FistEnded(int hand) { if (hand is 0 or 1) detectorFist[hand] = false; }
         public void PinchPerformed(int hand) => StartHold(hand, ThrowKind.Pinch);
         public void PinchEnded(int hand) => Release(hand, ThrowKind.Pinch);
 
         void StartHold(int hand, ThrowKind kind)
         {
             if (hand < 0 || hand > 1) return;
+            if (holding[hand] && holdKind[hand] == ThrowKind.Fist && kind == ThrowKind.Pinch) return; // el puño manda
             holding[hand] = true;
             holdKind[hand] = kind;
+            holdStart[hand] = Time.time;
             releaseDeadline[hand] = -1f;
             Show(kind + " " + (HandSide)hand);
         }
@@ -100,29 +133,70 @@ namespace Espectros
         void Update()
         {
             if (tracker == null) return;
+            var s = GameSettings.Instance;
 
-            float window = GameSettings.Instance.throwVelocityWindow;
             for (int h = 0; h < 2; h++)
-                if (tracker.IsTracked((HandSide)h)) RecordVelocity(h);
+            {
+                var side = (HandSide)h;
+                bool tracked = tracker.IsTracked(side);
+                if (tracked)
+                {
+                    Record(h);
+                    UpdateGrip(h, s);
+                }
 
-            // Lanzamiento: la mano se abre (fin del puño o del pellizco) mientras se mueve rápido
+                // Puño: empieza con cualquiera de las dos detecciones y termina cuando las dos dicen que está abierta
+                bool fist = tracked && (detectorFist[h] || gripClosed[h]);
+                if (fist && !(holding[h] && holdKind[h] == ThrowKind.Fist)) StartHold(h, ThrowKind.Fist);
+                else if (!fist && tracked && holding[h] && holdKind[h] == ThrowKind.Fist) Release(h, ThrowKind.Fist);
+
+                // Al lanzar rápido el casco a veces pierde la mano: si la perdió con el puño cerrado, cuenta como soltar
+                if (!tracked && wasTracked[h] && holding[h])
+                {
+                    var kind = holdKind[h];
+                    Release(h, kind);
+                }
+                wasTracked[h] = tracked;
+            }
+
+            // Lanzamiento: la mano se abre (o se pierde) mientras se mueve rápido
             for (int h = 0; h < 2; h++)
             {
                 if (releaseDeadline[h] < 0f) continue;
                 var side = (HandSide)h;
                 if (Time.time > releaseDeadline[h]) { releaseDeadline[h] = -1f; continue; }
 
-                // Velocidad máxima de los últimos instantes (aunque el casco pierda la mano al lanzar rápido)
-                Vector3 v = PeakVelocity(h, window + throwWindow);
-                if (v.magnitude >= throwMinSpeed)
-                {
-                    releaseDeadline[h] = -1f;
-                    Thrown?.Invoke(side, holdKind[h], tracker.PalmPose(side).position, v);
-                    Show($"Lanzamiento {holdKind[h]} {side} {v.magnitude:0.0} m/s");
-                }
+                Vector3 v = PeakVelocity(h, s.throwVelocityWindow + throwWindow);
+                if (v.magnitude < s.throwMinSpeed) continue;
+                if (!RecentPath(h, s.throwDirectionWindow, out Vector3 origin, out Vector3 dir)) { releaseDeadline[h] = -1f; continue; }
+
+                // Dirección: el recorrido de la mano (más estable que la velocidad de un instante)
+                if (dir == Vector3.zero || Vector3.Dot(dir, v.normalized) < 0f) dir = v.normalized;
+                releaseDeadline[h] = -1f;
+                Thrown?.Invoke(side, holdKind[h], origin, dir * v.magnitude);
+                Show($"Lanzamiento {holdKind[h]} {side} {v.magnitude:0.0} m/s");
             }
 
             DetectClap();
+        }
+
+        // Puño por distancia media de las puntas de los dedos a la palma, con histéresis
+        void UpdateGrip(int h, GameSettings s)
+        {
+            var side = (HandSide)h;
+            Vector3 palm = tracker.PalmPose(side).position;
+            float sum = 0f;
+            int n = 0;
+            foreach (var id in Tips)
+            {
+                if (!tracker.TryGetJointPose(side, id, out var tip)) continue;
+                sum += (tip.position - palm).magnitude;
+                n++;
+            }
+            if (n < 3) return;
+            float avg = sum / n;
+            if (gripClosed[h] && avg > s.fistOpenDistance) gripClosed[h] = false;
+            else if (!gripClosed[h] && avg < s.fistCloseDistance) gripClosed[h] = true;
         }
 
         void DetectClap()
