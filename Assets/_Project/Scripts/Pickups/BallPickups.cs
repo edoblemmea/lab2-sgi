@@ -41,10 +41,17 @@ namespace Espectros
         }
 
         bool Enabled => settings != null && settings.throwMode == ThrowMode.Pickup;
+        bool warnedMode;
+        float nextNoSpotLog;
 
         void Update()
         {
             var gm = GameManager.Instance;
+            if (!Enabled && !warnedMode && settings != null)
+            {
+                warnedMode = true;
+                Debug.LogWarning($"[Espectros] Pelotas en las mesas desactivadas: Throw Mode es {settings.throwMode} (tiene que ser Pickup)");
+            }
             bool playing = Enabled && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
             if (!playing)
             {
@@ -157,6 +164,7 @@ namespace Espectros
                 pickups.Add(p);
             }
             p.restPos = pos + Vector3.up * (ballSize * 0.5f);
+            Debug.Log($"[Espectros] Pelota colocada en {pos} ");
             p.t.position = p.restPos;
             p.heldBy = -1;
             p.active = true;
@@ -171,19 +179,25 @@ namespace Espectros
                 if (f != null && f.kind != FurnitureKind.Screen && f.kind != FurnitureKind.Chair && f.Top > 0.3f && f.Top < 1.4f)
                     candidates.Add(f);
 
-            for (int attempt = 0; attempt < 12; attempt++)
+            for (int attempt = 0; attempt < 16; attempt++)
             {
-                if (candidates.Count > 0)
+                if (candidates.Count > 0 && attempt < 12)
                 {
                     var f = candidates[Random.Range(0, candidates.Count)];
+                    // Un punto al azar dentro de la caja del mueble (en horizontal), con margen
                     var h = f.HalfExtents;
-                    Vector3 local = new Vector3(Random.Range(-h.x + 0.1f, h.x - 0.1f), 0f, Random.Range(-h.z + 0.1f, h.z - 0.1f));
-                    Vector3 top = f.transform.TransformPoint(local);
-                    top.y = f.Top + 0.3f;
-                    // Apoyarla sobre la mesh real (no sobre la caja del bounding box)
-                    if (Physics.Raycast(top, Vector3.down, out var hit, 0.6f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
-                        && hit.normal.y > 0.8f && !TooClose(hit.point))
+                    Vector3 local = new Vector3(Random.Range(-h.x * 0.7f, h.x * 0.7f), 0f, Random.Range(-h.z * 0.7f, h.z * 0.7f));
+                    Vector3 p = f.transform.TransformPoint(local);
+                    // Rayo desde bien arriba (por si la caja no está centrada donde creemos) hasta el suelo,
+                    // y nos quedamos con la primera superficie horizontal por encima de 30 cm
+                    Vector3 from = new Vector3(p.x, Mathf.Max(f.Top, f.Center.y) + 1f, p.z);
+                    var hits = Physics.RaycastAll(from, Vector3.down, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore);
+                    System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+                    foreach (var hit in hits)
                     {
+                        if (hit.normal.y < 0.8f) continue;
+                        if (hit.point.y - FloorY() < 0.3f) break; // ya es el suelo: el mueble no tiene superficie aquí
+                        if (TooClose(hit.point)) break;
                         pos = hit.point;
                         return true;
                     }
@@ -202,7 +216,20 @@ namespace Espectros
                 }
             }
             pos = default;
+            if (Time.time >= nextNoSpotLog)
+            {
+                nextNoSpotLog = Time.time + 10f;
+                Debug.LogWarning($"[Espectros] Pelotas: no encuentro sitio ({candidates.Count} muebles candidatos de {FurnitureInfo.All.Count})");
+            }
             return false;
+        }
+
+        float floorY = float.NaN;
+        float FloorY()
+        {
+            if (float.IsNaN(floorY) && Physics.Raycast(PlayerHead.Position, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore))
+                floorY = hit.point.y;
+            return float.IsNaN(floorY) ? PlayerHead.Position.y - 1.5f : floorY;
         }
 
         bool TooClose(Vector3 p)

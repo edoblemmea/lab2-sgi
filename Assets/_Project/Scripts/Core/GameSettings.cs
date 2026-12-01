@@ -165,7 +165,7 @@ namespace Espectros
                  "Si se desactiva, se usan los gestos de puño y de «OK» de cualquier mano")]
         public bool throwWithSystemPinch = false;
         [Tooltip("Cómo se lanza: Motion = movimiento de lanzar hacia la mira (recomendado); Grab = agarrar y abrir; SystemPinch = pellizco")]
-        public ThrowMode throwMode = ThrowMode.Motion;
+        public ThrowMode throwMode = ThrowMode.Pickup;
         [Tooltip("Modo Motion: velocidad mínima del movimiento de lanzar (m/s)")]
         public float motionThrowSpeed = 1.6f;
         [Tooltip("Modo Motion: cuánto tiene que ir hacia delante el movimiento (1 = justo hacia donde miras)")]
