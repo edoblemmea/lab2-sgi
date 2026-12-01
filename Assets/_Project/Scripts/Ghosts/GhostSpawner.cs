@@ -101,6 +101,20 @@ namespace Espectros
             return ghost;
         }
 
+        // Hace aparecer un fantasma en un punto concreto (los que suelta el jefe al dividirse)
+        public GhostController SpawnAt(GhostType type, Vector3 position, Vector3 exit, float speedMultiplier = 1f)
+        {
+            var prefab = type != null && type.prefab != null ? type.prefab : defaultPrefab;
+            if (prefab == null || type == null) return null;
+            var ghost = Instantiate(prefab, position, Quaternion.identity);
+            ghost.Init(type, position, exit, speedMultiplier);
+            ghost.Died += OnGhostDied;
+            alive.Add(ghost);
+            Debug.Log($"[Espectros] Aparece fantasma {type.displayName} (del jefe)");
+            GhostSpawned?.Invoke(ghost);
+            return ghost;
+        }
+
         void ChooseEntry(out Vector3 entry, out Vector3 exit)
         {
             Vector3 head = PlayerHead.Position;

@@ -16,6 +16,8 @@ namespace Espectros
         [SerializeField] Color puddleColor = new Color(0.45f, 1f, 0.55f, 0.85f);
         [Tooltip("Tipo que aparece con la tecla I (fantasma invisible)")]
         [SerializeField] GhostType invisibleType;
+        [Tooltip("Tipo que aparece con la tecla J (jefe)")]
+        [SerializeField] GhostType bossType;
 
         void Update()
         {
@@ -48,6 +50,9 @@ namespace Espectros
 
             if (kb.iKey.wasPressedThisFrame && GhostSpawner.Instance != null && invisibleType != null)
                 GhostSpawner.Instance.Spawn(invisibleType);
+
+            if (kb.jKey.wasPressedThisFrame && GhostSpawner.Instance != null && bossType != null)
+                GhostSpawner.Instance.Spawn(bossType);
 #endif
         }
     }

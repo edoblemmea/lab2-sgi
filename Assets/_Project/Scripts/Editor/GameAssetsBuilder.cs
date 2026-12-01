@@ -20,7 +20,7 @@ namespace Espectros.EditorTools
             public Material debugSpot, liquid, screenFlash, occluder, meshDebug, roomWall, roomFurniture;
             public Material ghostTint, ghostSilhouette, sonarWave, ball, star, paint, lightBeam, ghostPaint;
             public PhysicsMaterial ballPhysics;
-            public GhostType whiteGhost, mischiefGhost, invisibleGhost;
+            public GhostType whiteGhost, mischiefGhost, invisibleGhost, bossGhost;
             public GhostController ghostPrefab;
             public Ball ballPrefab;
             public Star starPrefab;
@@ -108,6 +108,39 @@ namespace Espectros.EditorTools
             if (a.invisibleGhost.hint != InvisibleHint) { a.invisibleGhost.hint = InvisibleHint; EditorUtility.SetDirty(a.invisibleGhost); }
             if (a.mischiefGhost.hint != MischiefHint) { a.mischiefGhost.hint = MischiefHint; EditorUtility.SetDirty(a.mischiefGhost); }
 
+            // Travieso más pícaro (también en el asset ya creado, si tiene los valores por defecto)
+            var m = a.mischiefGhost;
+            if (Mathf.Approximately(m.zigzagAmplitude, 0f) && Mathf.Approximately(m.approachSpeedMultiplier, 1f))
+            {
+                m.approachSpeedMultiplier = 2.2f;
+                m.zigzagAmplitude = 0.25f;
+                m.zigzagFrequency = 1.6f;
+                m.dodgeChance = 0.35f;
+                m.hideTimeMultiplier = 0.5f;
+                m.peekTimeMultiplier = 0.6f;
+                m.giggles = true;
+                EditorUtility.SetDirty(m);
+            }
+
+            // Jefe final: va cambiando de tipo y se divide
+            a.bossGhost = EnsureAsset<GhostType>($"{Ghosts}/GT_Boss.asset", t =>
+            {
+                t.displayName = "Jefe";
+                t.color = new Color(0.85f, 0.25f, 0.35f, 1f);
+                t.speed = 0.5f;
+                t.size = 0.9f;
+                t.isBoss = true;
+                t.bossPhases = new[] { a.whiteGhost, a.mischiefGhost, a.invisibleGhost };
+                t.bossPhaseDuration = 10f;
+                t.bossSegments = 3;
+                t.bossSplitCount = 2;
+                t.bossSegmentHealth = 3f;
+                t.hideTimeMultiplier = 0.4f;
+                t.approachSpeedMultiplier = 1.2f;
+                t.hint = "¡EL JEFE! Cambia de tipo cada 10 s: usa la herramienta del fantasma que es en ese momento. " +
+                         "Cada vez que lo dañas se divide en fantasmas pequeños.";
+            });
+
             a.ghostPrefab = EnsureGhostPrefab();
             UpdateGhostPrefab(a.ghostPrefab, a.ghostTint, a.ghostPaint);
             a.ballPrefab = EnsureBallPrefab(a.ball, a.ballPhysics);
@@ -151,6 +184,12 @@ namespace Espectros.EditorTools
                     changed = true;
                 }
                 if (r.stars == 0) { r.stars = 3; changed = true; }
+                // Ronda 5: el jefe aparece al final
+                if (i == 4 && !r.ghosts.Exists(e => e.type == a.bossGhost))
+                {
+                    r.ghosts.Add(new RoundConfig.Entry { type = a.bossGhost, count = 1, spawnAfterOthers = true });
+                    changed = true;
+                }
 
                 // Rondas 1-3 más tranquilas (solo si siguen con el valor antiguo de 4 s)
                 float[] calmIntervals = { 8f, 7f, 6f };

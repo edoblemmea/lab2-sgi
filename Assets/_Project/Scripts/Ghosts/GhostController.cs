@@ -28,6 +28,20 @@ namespace Espectros
         [SerializeField] Material paintMaterial;
 
         public GhostType Type { get; private set; }
+        // Tipo actual: el jefe va cambiando de tipo (y con él, de debilidad y de color)
+        GhostType phaseType;
+        public GhostType Kind => phaseType != null ? phaseType : Type;
+        public GhostWeakness Weakness => Kind != null ? Kind.weakness : GhostWeakness.Flashlight;
+        public Color CurrentColor => Kind != null ? Kind.color : Color.white;
+        public bool IsBoss => Type != null && Type.isBoss;
+
+        // Jefe
+        int bossPhase, bossSegmentsLeft;
+        float bossPhaseTimer;
+        // Pícaro
+        float dodgeUntil, nextGiggle;
+        Vector3 dodgeTarget;
+        Ball lastBallChecked;
         public GhostState State { get; private set; } = GhostState.Entering;
         public float Health { get; private set; }
         public Vector3 Center => transform.position;
@@ -101,7 +115,17 @@ namespace Espectros
             speedMultiplier = speedMult;
             transform.position = entryPoint;
             exitPoint = exit;
-            col.radius = type.size * 0.4f;
+            // El tamaño del tipo escala el modelo (el prefab está hecho a 45 cm)
+            transform.localScale = Vector3.one * (type.size / 0.45f);
+            col.radius = 0.18f;
+            if (type.isBoss && type.bossPhases != null && type.bossPhases.Length > 0)
+            {
+                bossPhase = 0;
+                phaseType = type.bossPhases[0];
+                bossSegmentsLeft = Mathf.Max(1, type.bossSegments);
+                Health = type.bossSegmentHealth;
+                bossPhaseTimer = 0f;
+            }
             if (debugLabel == null) CreateDebugLabel();
             RefreshMaterials();
             ApplyColor(0f);
@@ -118,6 +142,8 @@ namespace Espectros
 
             stateTime += Time.deltaTime;
             if (stunTimer > 0f) stunTimer -= Time.deltaTime;
+            if (IsBoss) UpdateBossPhase();
+            if (TryDodge()) { UpdateVisuals(); litThisFrame = false; return; }
             bool enraged = GameManager.Instance != null && GameManager.Instance.IsEnraged;
 
             switch (State)
@@ -146,7 +172,7 @@ namespace Espectros
                         PlayAnim("surprised");
                         SetState(GhostState.Fleeing);
                     }
-                    else if (stateTime >= settings.peekDuration + 1f)
+                    else if (stateTime >= settings.peekDuration * Kind.peekTimeMultiplier + 1f)
                     {
                         SetState(GhostState.Approaching); // nadie lo ha visto: a por ella
                     }
@@ -159,7 +185,7 @@ namespace Espectros
                     if (!seen)
                     {
                         Vector3 target = PlayerHead.Position - Vector3.up * 0.15f;
-                        MoveTo(target, Speed * (enraged ? 1f : settings.approachSpeedFactor));
+                        MoveTo(target, Speed * (enraged ? 1f : settings.approachSpeedFactor) * Kind.approachSpeedMultiplier);
                         if ((PlayerHead.Position - transform.position).magnitude < settings.scareDistance)
                             SetState(GhostState.Scaring);
                     }
@@ -193,8 +219,19 @@ namespace Espectros
         bool MoveTo(Vector3 target, float speed)
         {
             if (stunTimer > 0f || StunnedByLight) return false; // la luz lo deja paralizado
-            transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
-            return (transform.position - target).sqrMagnitude < 0.0025f;
+            Vector3 goal = target;
+            float amp = Kind.zigzagAmplitude;
+            Vector3 to = target - transform.position;
+            float dist = to.magnitude;
+            if (amp > 0f && dist > 0.3f)
+            {
+                // Zigzag de lado a lado (más suave al llegar)
+                Vector3 side = Vector3.Cross(to / dist, Vector3.up);
+                if (side.sqrMagnitude < 0.01f) side = Vector3.right;
+                goal += side.normalized * (Mathf.Sin((Time.time + bobPhase) * Kind.zigzagFrequency * Mathf.PI * 2f) * amp * Mathf.Min(1f, dist - 0.3f));
+            }
+            transform.position = Vector3.MoveTowards(transform.position, goal, speed * Time.deltaTime);
+            return (transform.position - target).sqrMagnitude < 0.0025f || (amp > 0f && dist < 0.06f);
         }
 
         float CountSeen(bool seen)
@@ -219,12 +256,13 @@ namespace Espectros
                     break;
 
                 case GhostState.Hidden:
-                    hiddenDuration = UnityEngine.Random.Range(settings.hiddenTime.x, settings.hiddenTime.y) * settings.HideTimeMultiplier;
+                    hiddenDuration = UnityEngine.Random.Range(settings.hiddenTime.x, settings.hiddenTime.y) * settings.HideTimeMultiplier * Kind.hideTimeMultiplier;
                     PlayAnim("idle");
                     break;
 
                 case GhostState.Peeking:
                     PlayAnim("idle");
+                    Giggle();
                     break;
 
                 case GhostState.Scaring:
@@ -254,7 +292,7 @@ namespace Espectros
         {
             var cam = PlayerHead.Camera;
             if (cam == null) return false;
-            if (Type != null && Type.weakness == GhostWeakness.PaintThenFlashlight && !IsRevealed) return false;
+            if (Type != null && Weakness == GhostWeakness.PaintThenFlashlight && !IsRevealed) return false;
 
             Vector3 vp = cam.WorldToViewportPoint(Center);
             if (vp.z <= 0f || vp.x < -0.05f || vp.x > 1.05f || vp.y < -0.05f || vp.y > 1.05f) return false;
@@ -271,10 +309,10 @@ namespace Espectros
         public void ApplyLight(float amount)
         {
             if (!IsAlive) return;
-            if (Type.weakness == GhostWeakness.PaintThenFlashlight && !IsRevealed) return; // invisible: la luz lo atraviesa
+            if (Weakness == GhostWeakness.PaintThenFlashlight && !IsRevealed) return; // invisible: la luz lo atraviesa
             litThisFrame = true;
-            bool vulnerable = Type.weakness == GhostWeakness.Flashlight
-                              || (Type.weakness == GhostWeakness.PaintThenFlashlight && IsRevealed);
+            bool vulnerable = Weakness == GhostWeakness.Flashlight
+                              || (Weakness == GhostWeakness.PaintThenFlashlight && IsRevealed);
             if (!vulnerable)
             {
                 // No le hace daño, pero lo espanta
@@ -291,7 +329,7 @@ namespace Espectros
         public void HitByBall(int bounces)
         {
             if (!IsAlive) return;
-            if (Type.weakness == GhostWeakness.Ball)
+            if (Weakness == GhostWeakness.Ball)
             {
                 Debug.Log($"[Espectros] Pelota: fantasma {Type.displayName} eliminado con {bounces} rebotes");
                 Damage(Health);
@@ -302,7 +340,7 @@ namespace Espectros
         public void HitByWater()
         {
             if (!IsAlive) return;
-            if (Type.weakness == GhostWeakness.Water) Damage(Health);
+            if (Weakness == GhostWeakness.Water) Damage(Health);
             else stunTimer = 0.5f;
         }
 
@@ -356,7 +394,90 @@ namespace Espectros
         void Damage(float amount)
         {
             Health -= amount;
-            if (Health <= 0f) Die();
+            if (Health > 0f) return;
+            if (IsBoss && bossSegmentsLeft > 1) BossSplit();
+            else Die();
+        }
+
+        // ---------- Pícaro: esquivar pelotas y reírse ----------
+
+        bool TryDodge()
+        {
+            if (Time.time < dodgeUntil)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, dodgeTarget, Speed * 6f * Time.deltaTime);
+                return true;
+            }
+            if (Kind.dodgeChance <= 0f || stunTimer > 0f || StunnedByLight) return false;
+            foreach (var b in Ball.ActiveBalls)
+            {
+                if (b == null || b == lastBallChecked) continue;
+                Vector3 toMe = transform.position - b.transform.position;
+                float d = toMe.magnitude;
+                Vector3 v = b.Velocity;
+                if (d > 1.6f || d < 0.05f || v.sqrMagnitude < 1f) continue;
+                if (Vector3.Dot(v.normalized, toMe / d) < 0.85f) continue; // no viene hacia él
+                lastBallChecked = b;                                      // una tirada por pelota
+                if (UnityEngine.Random.value > Kind.dodgeChance) return false;
+                Vector3 side = Vector3.Cross(v.normalized, Vector3.up).normalized;
+                if (UnityEngine.Random.value < 0.5f) side = -side;
+                dodgeTarget = transform.position + side * 0.6f + Vector3.up * 0.15f;
+                dodgeUntil = Time.time + 0.25f;
+                PlayAnim("surprised");
+                Giggle(true);
+                Debug.Log($"[Espectros] El fantasma {Kind.displayName} esquiva la pelota");
+                return true;
+            }
+            return false;
+        }
+
+        void Giggle(bool force = false)
+        {
+            if (!Kind.giggles || (!force && Time.time < nextGiggle)) return;
+            nextGiggle = Time.time + 2f;
+            float vol = settings != null ? settings.effectsVolume : 1f;
+            if (audioSource != null) { audioSource.pitch = UnityEngine.Random.Range(1.1f, 1.3f); audioSource.PlayOneShot(SfxLibrary.Giggle, vol); }
+        }
+
+        // ---------- Jefe final ----------
+
+        void UpdateBossPhase()
+        {
+            var phases = Type.bossPhases;
+            if (phases == null || phases.Length < 2) return;
+            bossPhaseTimer += Time.deltaTime;
+            if (bossPhaseTimer < Type.bossPhaseDuration) return;
+            bossPhaseTimer = 0f;
+            bossPhase = (bossPhase + 1) % phases.Length;
+            phaseType = phases[bossPhase];
+            ApplyColor(0f);
+            PlayAnim("attack");
+            Play(null, SfxLibrary.GhostAppear);
+            if (ScoreManager.Instance != null)
+                ScoreManager.Instance.Announce($"¡El jefe cambia! Ahora es {phaseType.displayName.ToLower()}");
+            Debug.Log($"[Espectros] Jefe: cambia a {phaseType.displayName}");
+        }
+
+        void BossSplit()
+        {
+            bossSegmentsLeft--;
+            Health = Type.bossSegmentHealth;
+            transform.localScale *= 0.85f;
+            stunTimer = 1f;
+            PlayAnim("surprised");
+            Play(null, SfxLibrary.GhostDie);
+            // Suelta fantasmas pequeños del tipo que tiene ahora
+            if (GhostSpawner.Instance != null)
+                for (int i = 0; i < Type.bossSplitCount; i++)
+                {
+                    float a = (i + UnityEngine.Random.value * 0.5f) * Mathf.PI * 2f / Mathf.Max(1, Type.bossSplitCount);
+                    Vector3 off = new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 0.5f;
+                    GhostSpawner.Instance.SpawnAt(Kind, transform.position, transform.position + off, speedMultiplier);
+                }
+            if (ScoreManager.Instance != null)
+                ScoreManager.Instance.Announce($"¡El jefe se divide! Le quedan {bossSegmentsLeft}");
+            Debug.Log($"[Espectros] Jefe: se divide, le quedan {bossSegmentsLeft} segmentos");
+            SetState(GhostState.Fleeing);
         }
 
         // ---------- Muerte: se encoge, cae como una gota y deja un charco que se adapta a la mesh ----------
@@ -414,11 +535,16 @@ namespace Espectros
 
             if (landed && SurfaceLiquid.Instance != null)
             {
-                var puddle = SurfaceLiquid.Instance.Spawn(hit.point, hit.normal, Type.color, settings.puddleRadius);
+                var puddle = SurfaceLiquid.Instance.Spawn(hit.point, hit.normal, CurrentColor, settings.puddleRadius * (IsBoss ? 2.2f : 1f));
                 if (puddle == null) Debug.LogWarning($"[Espectros] No se pudo crear el charco en {hit.point} (sobre {hit.collider.name})");
             }
             else Debug.LogWarning($"[Espectros] El fantasma no ha encontrado la mesh debajo en {transform.position}: sin charco");
 
+            if (IsBoss && ScoreManager.Instance != null)
+            {
+                ScoreManager.Instance.Add(Type.bossBonus);
+                ScoreManager.Instance.Announce("¡Has vencido al jefe!");
+            }
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -434,18 +560,24 @@ namespace Espectros
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toHead), 5f * Time.deltaTime);
 
             if (visual != null)
-                visual.localPosition = visualBasePos + Vector3.up * Mathf.Sin((Time.time + bobPhase) * 2f) * 0.03f;
+            {
+                visual.localPosition = visualBasePos + Vector3.up * Mathf.Sin((Time.time + bobPhase) * (Kind.zigzagAmplitude > 0f ? 4f : 2f)) * 0.03f;
+                // El pícaro se balancea de lado a lado
+                visual.localRotation = Kind.zigzagAmplitude > 0f
+                    ? Quaternion.Euler(0f, 0f, Mathf.Sin((Time.time + bobPhase) * 6f) * 15f)
+                    : Quaternion.identity;
+            }
 
             // El invisible solo se ve si está revelado (o en modo depuración)
             bool silhouette = Time.time < silhouetteUntil;
             if (silhouette != silhouetteShown) RefreshMaterials();
-            bool visible = Type.weakness != GhostWeakness.PaintThenFlashlight || IsRevealed || settings.debugMode || silhouette;
+            bool visible = Weakness != GhostWeakness.PaintThenFlashlight || IsRevealed || settings.debugMode || silhouette;
             foreach (var r in renderers) if (r != null) r.enabled = visible;
 
             UpdatePaint();
             if (flashTimer > 0f) flashTimer -= Time.deltaTime;
             // El invisible, cuando está revelado, se ve más claro y con más brillo para distinguirlo bien
-            bool revealedInvisible = Type.weakness == GhostWeakness.PaintThenFlashlight && IsRevealed;
+            bool revealedInvisible = Weakness == GhostWeakness.PaintThenFlashlight && IsRevealed;
             float white = flashTimer > 0f || litThisFrame ? 0.6f : 0f;
             if (revealedInvisible) white = Mathf.Max(white, settings.revealedBrightness);
             if (tintMaterial != null)
@@ -462,7 +594,7 @@ namespace Espectros
         void ApplyColor(float whiteFlash)
         {
             if (Type == null) return;
-            Color c = Color.Lerp(Type.color, Color.white, whiteFlash);
+            Color c = Color.Lerp(CurrentColor, Color.white, whiteFlash);
             mpb.SetColor(ColorId, c);
             mpb.SetColor(BaseColorId, c);
             foreach (var r in renderers) if (r != null) r.SetPropertyBlock(mpb);
@@ -496,7 +628,7 @@ namespace Espectros
             ambient.clip = SfxLibrary.GhostMoan;
             ambient.volume = settings.ghostAmbientVolume;
             // Cada tipo con un tono distinto (el travieso, más agudo)
-            ambient.pitch = (Type.weakness == GhostWeakness.Ball ? 1.5f : 1f) * UnityEngine.Random.Range(0.9f, 1.1f);
+            ambient.pitch = (Weakness == GhostWeakness.Ball ? 1.5f : 1f) * UnityEngine.Random.Range(0.9f, 1.1f);
             ambient.time = UnityEngine.Random.Range(0f, ambient.clip.length * 0.9f);
             ambient.Play();
         }
@@ -532,7 +664,7 @@ namespace Espectros
         {
             var go = new GameObject("DebugLabel");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = Vector3.up * (Type.size * 0.7f);
+            go.transform.localPosition = Vector3.up * 0.32f;
             var tmp = go.AddComponent<TextMeshPro>();
             tmp.fontSize = 0.6f;
             tmp.alignment = TextAlignmentOptions.Center;

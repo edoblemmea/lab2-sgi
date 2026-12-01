@@ -8,6 +8,8 @@ namespace Espectros
     [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
     public class Ball : MonoBehaviour
     {
+        public static readonly System.Collections.Generic.List<Ball> ActiveBalls = new System.Collections.Generic.List<Ball>();
+        public Vector3 Velocity => rb != null ? rb.linearVelocity : Vector3.zero;
         public int Bounces { get; private set; }
         public bool Active { get; private set; }
 
@@ -43,6 +45,7 @@ namespace Espectros
             transform.position = position;
             lastPos = position;
             gameObject.SetActive(true);
+            if (!ActiveBalls.Contains(this)) ActiveBalls.Add(this);
             rb.linearVelocity = velocity;
             rb.angularVelocity = Vector3.zero;
             despawnAt = Time.time + lifetime;
@@ -122,14 +125,14 @@ namespace Espectros
         void HitGhost(GhostController ghost)
         {
             if (!Active || !ghost.IsAlive) return;
-            bool kills = ghost.Type != null && ghost.Type.weakness == GhostWeakness.Ball;
+            bool kills = ghost.Type != null && ghost.Weakness == GhostWeakness.Ball;
             ghost.HitByBall(Bounces);
             var score = ScoreManager.Instance;
             if (kills && score != null) score.AddCarambola(Bounces);
             else if (!kills && score != null && ghost.Type != null)
             {
                 // Explicar por qué no muere
-                score.Announce(ghost.Type.weakness == GhostWeakness.Flashlight
+                score.Announce(ghost.Weakness == GhostWeakness.Flashlight
                     ? "¡Aturdido! A este, con la linterna"
                     : "¡Aturdido! A este, con pintura y linterna");
             }
@@ -142,6 +145,7 @@ namespace Espectros
         {
             if (!Active) return;
             Active = false;
+            ActiveBalls.Remove(this);
             gameObject.SetActive(false);
             if (owner != null) owner.Return(this);
         }

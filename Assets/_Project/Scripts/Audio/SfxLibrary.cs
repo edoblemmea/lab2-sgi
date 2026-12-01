@@ -9,7 +9,7 @@ namespace Espectros
     {
         const int SampleRate = 44100;
 
-        static AudioClip moan, appear, scare, die, bounce, star, sonar, click, hurt, throwClip, hit;
+        static AudioClip moan, appear, scare, die, bounce, star, sonar, click, hurt, throwClip, hit, giggle;
 
         public static AudioClip GhostMoan => moan != null ? moan : moan = Make("Sfx_Moan", 2.4f, Moan);
         public static AudioClip GhostAppear => appear != null ? appear : appear = Make("Sfx_Appear", 0.7f, Appear);
@@ -22,6 +22,7 @@ namespace Espectros
         public static AudioClip Click => click != null ? click : click = Make("Sfx_Click", 0.04f, ClickF);
         public static AudioClip Hurt => hurt != null ? hurt : hurt = Make("Sfx_Hurt", 0.5f, HurtF);
         public static AudioClip Throw => throwClip != null ? throwClip : throwClip = Make("Sfx_Throw", 0.25f, ThrowF);
+        public static AudioClip Giggle => giggle != null ? giggle : giggle = Make("Sfx_Giggle", 0.7f, GiggleF);
 
         static readonly System.Random rng = new System.Random(1234);
         static float Noise() => (float)(rng.NextDouble() * 2.0 - 1.0);
@@ -83,6 +84,17 @@ namespace Espectros
         static float SonarF(float t, float u) => Sin(1200f, t) * (Mathf.Exp(-5f * u) + 0.35f * Mathf.Exp(-5f * Mathf.Max(0f, u - 0.3f)) * (u > 0.3f ? 1f : 0f)) * 0.6f;
         static float ClickF(float t, float u) => Noise() * (1f - u) * 0.6f;
         static float HurtF(float t, float u) => (Sin(90f, t) * 0.8f + Noise() * 0.3f) * Mathf.Exp(-5f * u);
+        // Risita: tres «je» agudos que suben
+        static float GiggleF(float t, float u)
+        {
+            float k = Mathf.Floor(u * 4f);          // 0..3 (el último, silencio)
+            float local = u * 4f - k;
+            if (k >= 3f) return 0f;
+            float f = 700f + 140f * k + 80f * Mathf.Sin(local * 20f);
+            float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(local * 1.3f));
+            return (Sin(f, t) * 0.5f + Sin(f * 2f, t) * 0.15f + Noise() * 0.08f) * env * 0.8f;
+        }
+
         static float ThrowF(float t, float u)
         {
             lp += (Noise() - lp) * 0.15f;
