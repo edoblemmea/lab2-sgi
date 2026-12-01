@@ -30,8 +30,8 @@ namespace Espectros.EditorTools
 
         const string InvisibleHint = "¡Fantasma invisible! Escucha de dónde viene su lamento, elige «Lanzar: Pintura» " +
                                      "en el menú de muñeca, lánzasela y después ilumínalo con la linterna";
-        const string MischiefHint = "¡Fantasma travieso! La luz solo lo espanta: míralo y haz el gesto de lanzar " +
-                                    "para tirarle la pelota. Si rebota antes, ¡carambola!";
+        const string MischiefHint = "¡Fantasma travieso! La luz solo lo espanta: coge una pelota de una mesa, " +
+                                    "míralo y haz el gesto de lanzar. Si rebota antes, ¡carambola!";
 
         public static Assets EnsureAll()
         {

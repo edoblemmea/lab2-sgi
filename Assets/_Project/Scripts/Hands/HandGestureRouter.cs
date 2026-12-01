@@ -132,7 +132,15 @@ namespace Espectros
         public void PinchPerformed(int hand) { }
 
         bool UsingSystemPinch => GameSettings.Instance.throwMode == ThrowMode.SystemPinch;
-        bool UsingMotion => GameSettings.Instance.throwMode == ThrowMode.Motion;
+        bool UsingMotion => GameSettings.Instance.throwMode == ThrowMode.Motion || GameSettings.Instance.throwMode == ThrowMode.Pickup;
+
+        // En modo Pickup solo lanza la mano que tiene una pelota cogida (la pintura, como en Motion)
+        bool CanMotionThrow(int h)
+        {
+            var s = GameSettings.Instance;
+            if (s.throwMode != ThrowMode.Pickup || s.throwAmmo == ThrowAmmo.Paint) return true;
+            return BallPickups.Instance != null && BallPickups.Instance.IsHolding((HandSide)h);
+        }
 
         // Modo Motion: se arma al superar la velocidad hacia delante y se lanza en el pico (cuando empieza a frenar)
         readonly bool[] motionArmed = new bool[2];
@@ -145,6 +153,7 @@ namespace Espectros
         {
             var side = (HandSide)h;
             bool allowed = Time.time >= nextMotionThrow[h]
+                && CanMotionThrow(h)
                 && !(h == 1 && FlashlightActive)      // la derecha no lanza con la linterna encendida
                 && !(h == 0 && WristMenu.IsOpen);     // la izquierda no lanza con el menú abierto
             Vector3 v = tracker.PalmVelocity(side);

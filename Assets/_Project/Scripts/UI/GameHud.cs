@@ -70,7 +70,7 @@ namespace Espectros
             if (crosshair != null)
             {
                 var s = GameSettings.Instance;
-                bool show = s.showCrosshair && s.throwMode == ThrowMode.Motion && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
+                bool show = s.showCrosshair && (s.throwMode == ThrowMode.Motion || s.throwMode == ThrowMode.Pickup) && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
                 crosshair.gameObject.SetActive(show);
                 if (show) crosshair.color = s.throwAmmo == ThrowAmmo.Ball ? new Color(1f, 0.6f, 0.25f, 0.9f) : new Color(1f, 0.45f, 0.85f, 0.9f);
             }
@@ -88,12 +88,17 @@ namespace Espectros
             int ghosts = spawner != null ? spawner.RemainingCount : 0;
             string battery = flashlight != null ? $"{flashlight.BatteryFraction * 100f:0}%" : "-";
             int balls = BallThrower.Instance != null ? BallThrower.Instance.Balls : 0;
+            var pickups = BallPickups.Instance;
+            bool pickupMode = GameSettings.Instance.throwMode == ThrowMode.Pickup && pickups != null;
             var sonar = Sonar.Instance;
             string sonarText = sonar == null ? "-" : sonar.IsReady ? "<color=#60e0ff>listo</color>" : $"{sonar.CooldownLeft:0}s";
 
             string ammo = GameSettings.Instance.throwAmmo == ThrowAmmo.Ball ? "Pelota" : "<color=#ff7ad9>Pintura</color>";
             statusText.text = $"Ronda {gm.RoundIndex + 1}/{gm.RoundCount}   {time}   {hearts}   Puntos: {Score}   Lanzar: {ammo}\n" +
-                              $"Fantasmas: {ghosts}   Linterna: {battery}   Pelotas: {balls}   Estrellas: {StarWallet.Stars}   Sonar: {sonarText}";
+                              $"Fantasmas: {ghosts}   Linterna: {battery}   " +
+                              (pickupMode ? (pickups.IsHoldingAny ? "<color=#ffb060>Pelota en la mano</color>" : $"Pelotas en las mesas: {pickups.OnFurniture}")
+                                          : $"Pelotas: {balls}") +
+                              $"   Estrellas: {StarWallet.Stars}   Sonar: {sonarText}";
         }
     }
 }

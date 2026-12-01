@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Espectros
+{
+    // Pelotas apoyadas encima de los muebles reales (mesas, estanterías...). Se cogen tocándolas con la mano
+    // (sin cerrar el puño) y se lanzan con el movimiento de lanzar. Al lanzar una, al rato aparece otra
+    // en otro mueble: hay que moverse por la habitación para recargar.
+    // Sin manos (editor): se cogen acercando la cabeza y se lanzan con la tecla B.
+    public class BallPickups : MonoBehaviour
+    {
+        public static BallPickups Instance { get; private set; }
+
+        [SerializeField] Material ballMaterial;
+        [SerializeField] float ballSize = 0.08f;
+
+        class Pickup
+        {
+            public Transform t;
+            public int heldBy = -1; // -1 = en el mueble; 0/1 = mano izquierda/derecha; 2 = cámara (editor)
+            public bool active;
+            public Vector3 restPos;
+        }
+
+        readonly List<Pickup> pickups = new List<Pickup>();
+        readonly Pickup[] held = new Pickup[3];
+        float nextSpawn;
+        GameSettings settings;
+        HandTracker tracker;
+
+        public bool IsHolding(HandSide side) => held[(int)side] != null;
+        public bool IsHoldingAny => held[0] != null || held[1] != null || held[2] != null;
+        public int OnFurniture { get { int n = 0; foreach (var p in pickups) if (p.active && p.heldBy < 0) n++; return n; } }
+
+        void Awake() => Instance = this;
+
+        void Start()
+        {
+            settings = GameSettings.Instance;
+            tracker = FindAnyObjectByType<HandTracker>();
+        }
+
+        bool Enabled => settings != null && settings.throwMode == ThrowMode.Pickup;
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            bool playing = Enabled && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
+            if (!playing)
+            {
+                foreach (var p in pickups) Hide(p);
+                return;
+            }
+
+            int active = 0;
+            foreach (var p in pickups) if (p.active) active++;
+            if (active < settings.pickupBallsAtOnce && Time.time >= nextSpawn) Spawn();
+
+            bool hands = tracker != null && (tracker.IsTracked(HandSide.Left) || tracker.IsTracked(HandSide.Right));
+            foreach (var p in pickups)
+            {
+                if (!p.active) continue;
+                if (p.heldBy < 0)
+                {
+                    p.t.position = p.restPos + Vector3.up * (Mathf.Sin(Time.time * 2.5f + p.restPos.x * 5f) * 0.01f);
+                    TryPick(p, hands);
+                }
+                else Follow(p);
+            }
+        }
+
+        void TryPick(Pickup p, bool hands)
+        {
+            float d = settings.pickupDistance;
+            if (hands)
+            {
+                for (int h = 0; h < 2; h++)
+                {
+                    var side = (HandSide)h;
+                    if (held[h] != null || !tracker.IsTracked(side)) continue;
+                    bool touch = (tracker.PalmPose(side).position - p.t.position).sqrMagnitude < d * d;
+                    if (!touch && tracker.TryGetJointPose(side, UnityEngine.XR.Hands.XRHandJointID.IndexTip, out var tip))
+                        touch = (tip.position - p.t.position).sqrMagnitude < d * d;
+                    if (touch) { Grab(p, h); return; }
+                }
+            }
+            else if (held[2] == null)
+            {
+                float dn = settings.starPickupDistanceNoHands;
+                if ((PlayerHead.Position - p.t.position).sqrMagnitude < dn * dn) Grab(p, 2);
+            }
+        }
+
+        void Grab(Pickup p, int who)
+        {
+            p.heldBy = who;
+            held[who] = p;
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Click, p.t.position, 0.7f, 1.4f);
+            Debug.Log($"[Espectros] Pelota cogida ({(who == 2 ? "editor" : ((HandSide)who).ToString())})");
+        }
+
+        void Follow(Pickup p)
+        {
+            if (p.heldBy == 2)
+            {
+                var head = PlayerHead.Transform;
+                if (head != null) p.t.position = head.position + head.forward * 0.35f + head.right * 0.12f - head.up * 0.15f;
+                return;
+            }
+            var side = (HandSide)p.heldBy;
+            if (tracker != null && tracker.IsTracked(side))
+                p.t.position = tracker.PalmPose(side).position + tracker.PalmNormal(side) * 0.045f;
+        }
+
+        // El lanzador se queda con la pelota de esa mano (o de la cámara en el editor). Devuelve dónde estaba.
+        public bool TryConsume(HandSide side, out Vector3 position) => TryConsume((int)side, out position);
+        public bool TryConsumeEditor(out Vector3 position) => TryConsume(2, out position);
+
+        bool TryConsume(int who, out Vector3 position)
+        {
+            position = default;
+            var p = held[who];
+            if (p == null) return false;
+            position = p.t.position;
+            held[who] = null;
+            Hide(p);
+            nextSpawn = Mathf.Max(nextSpawn, Time.time + settings.pickupRespawnTime);
+            return true;
+        }
+
+        void Hide(Pickup p)
+        {
+            if (p.heldBy >= 0 && held[p.heldBy] == p) held[p.heldBy] = null;
+            p.heldBy = -1;
+            p.active = false;
+            if (p.t != null) p.t.gameObject.SetActive(false);
+        }
+
+        // ---------- Dónde aparecen: encima de los muebles reales ----------
+
+        void Spawn()
+        {
+            nextSpawn = Time.time + 1f;
+            if (!FindSpot(out Vector3 pos)) return;
+
+            Pickup p = pickups.Find(x => !x.active);
+            if (p == null)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(go.GetComponent<Collider>());
+                go.name = "BallPickup";
+                go.transform.SetParent(transform, false);
+                go.transform.localScale = Vector3.one * ballSize;
+                var r = go.GetComponent<Renderer>();
+                if (ballMaterial != null) r.sharedMaterial = ballMaterial;
+                p = new Pickup { t = go.transform };
+                pickups.Add(p);
+            }
+            p.restPos = pos + Vector3.up * (ballSize * 0.5f);
+            p.t.position = p.restPos;
+            p.heldBy = -1;
+            p.active = true;
+            p.t.gameObject.SetActive(true);
+        }
+
+        bool FindSpot(out Vector3 pos)
+        {
+            // Muebles con superficie a una altura cómoda (mesas, estanterías bajas, sofás...)
+            var candidates = new List<FurnitureInfo>();
+            foreach (var f in FurnitureInfo.All)
+                if (f != null && f.kind != FurnitureKind.Screen && f.kind != FurnitureKind.Chair && f.Top > 0.3f && f.Top < 1.4f)
+                    candidates.Add(f);
+
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                if (candidates.Count > 0)
+                {
+                    var f = candidates[Random.Range(0, candidates.Count)];
+                    var h = f.HalfExtents;
+                    Vector3 local = new Vector3(Random.Range(-h.x + 0.1f, h.x - 0.1f), 0f, Random.Range(-h.z + 0.1f, h.z - 0.1f));
+                    Vector3 top = f.transform.TransformPoint(local);
+                    top.y = f.Top + 0.3f;
+                    // Apoyarla sobre la mesh real (no sobre la caja del bounding box)
+                    if (Physics.Raycast(top, Vector3.down, out var hit, 0.6f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
+                        && hit.normal.y > 0.8f && !TooClose(hit.point))
+                    {
+                        pos = hit.point;
+                        return true;
+                    }
+                }
+                else
+                {
+                    // Sin muebles: en el suelo, cerca de la jugadora
+                    float a = Random.value * Mathf.PI * 2f;
+                    Vector3 from = PlayerHead.Position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(0.6f, 1.5f);
+                    if (Physics.Raycast(from, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
+                        && hit.normal.y > 0.8f && !TooClose(hit.point))
+                    {
+                        pos = hit.point;
+                        return true;
+                    }
+                }
+            }
+            pos = default;
+            return false;
+        }
+
+        bool TooClose(Vector3 p)
+        {
+            foreach (var o in pickups)
+                if (o.active && (o.restPos - p).sqrMagnitude < 0.2f * 0.2f) return true;
+            return false;
+        }
+    }
+}

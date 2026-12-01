@@ -162,6 +162,8 @@ namespace Espectros.EditorTools
             var keys = GetOrAdd<DebugKeys>(sys);
             Set(keys, "invisibleType", a.invisibleGhost);
             GetOrAdd<AudioManager>(sys);
+            var pickups = GetOrAdd<BallPickups>(sys);
+            Set(pickups, "ballMaterial", a.ball);
             var held = GetOrAdd<HeldProjectileView>(sys);
             Set(held, "ballMaterial", a.ball);
             Set(held, "paintMaterial", a.paint);

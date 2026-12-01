@@ -67,7 +67,7 @@ namespace Espectros
                 fl.Recharge(settings.starBatteryRecharge);
                 msg = "★ Linterna recargada";
             }
-            else if (thrower != null)
+            else if (thrower != null && settings.throwMode != ThrowMode.Pickup)
             {
                 thrower.AddBalls(settings.starBalls);
                 msg = $"★ +{settings.starBalls} pelotas";

@@ -6,7 +6,8 @@ namespace Espectros
     public enum Difficulty { Easy, Normal, Hard }
     public enum ThrowAmmo { Ball, Paint }
     // Motion: movimiento de lanzar hacia donde miras (sin cerrar la mano). Grab: agarrar y lanzar. SystemPinch: pellizco.
-    public enum ThrowMode { Motion, Grab, SystemPinch }
+    // Pickup: coger la pelota de una mesa tocándola y lanzarla con el movimiento (recomendado).
+    public enum ThrowMode { Motion, Grab, SystemPinch, Pickup }
 
     // Todos los valores ajustables del juego en un único sitio (editable en el inspector).
     // El menú de muñeca solo tiene que cambiar estos valores y llamar a NotifyChanged().
@@ -173,6 +174,12 @@ namespace Espectros
         public float motionThrowCooldown = 0.6f;
         [Tooltip("Mostrar la mira en el centro de la vista")]
         public bool showCrosshair = true;
+        [Tooltip("Modo Pickup: pelotas a la vez encima de los muebles")]
+        public int pickupBallsAtOnce = 3;
+        [Tooltip("Modo Pickup: segundos hasta que aparece otra pelota tras lanzar una")]
+        public float pickupRespawnTime = 3f;
+        [Tooltip("Modo Pickup: distancia de la mano para coger la pelota (m)")]
+        public float pickupDistance = 0.1f;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
         public float systemPinchGrab = 0.75f;
         [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]
@@ -236,7 +243,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 8;
+        const int CurrentVersion = 9;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -299,6 +306,11 @@ namespace Espectros
             {
                 // Lanzar con el movimiento hacia la mira (sin cerrar la mano)
                 throwMode = ThrowMode.Motion;
+            }
+            if (settingsVersion < 9)
+            {
+                // Coger la pelota de una mesa y lanzarla
+                throwMode = ThrowMode.Pickup;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);

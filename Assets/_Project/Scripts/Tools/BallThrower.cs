@@ -81,6 +81,14 @@ namespace Espectros
             Vector3 dir = settings.throwMode == ThrowMode.Motion
                 ? AimAssist.GazeDirection(origin, target)          // hacia la mira
                 : AimAssist.ThrowDirection(origin, velocity, target);
+            if (settings.throwMode == ThrowMode.Pickup)
+            {
+                // Lanza la pelota cogida de la mesa (no gasta pelotas del contador)
+                if (BallPickups.Instance == null || !BallPickups.Instance.TryConsume(hand, out Vector3 held)) return;
+                ThrowDebug?.Invoke(held, velocity.normalized, dir, speed);
+                Throw(held + dir * 0.03f, dir * speed, false);
+                return;
+            }
             ThrowDebug?.Invoke(origin, velocity.normalized, dir, speed);
             // Nace unos centímetros por delante de la mano para no chocar con ella
             Throw(origin + dir * 0.08f, dir * speed);
@@ -107,19 +115,26 @@ namespace Espectros
             {
                 var head = PlayerHead.Transform;
                 Vector3 dir = (head.forward + Vector3.up * 0.1f).normalized;
-                Throw(head.position + head.forward * 0.3f - head.up * 0.1f, dir * 6f);
+                if (settings.throwMode == ThrowMode.Pickup)
+                {
+                    // En el editor: primero hay que acercarse a una pelota encima de un mueble
+                    if (BallPickups.Instance != null && BallPickups.Instance.TryConsumeEditor(out Vector3 held))
+                        Throw(held, dir * 6f, false);
+                    else if (ScoreManager.Instance != null) ScoreManager.Instance.Announce("Coge una pelota de una mesa");
+                }
+                else Throw(head.position + head.forward * 0.3f - head.up * 0.1f, dir * 6f);
             }
 #endif
         }
 
-        public bool Throw(Vector3 origin, Vector3 velocity)
+        public bool Throw(Vector3 origin, Vector3 velocity, bool useInventory = true)
         {
             if (ballPrefab == null) { Debug.LogError("[Espectros] BallThrower: falta el prefab de la pelota"); return false; }
-            if (Balls <= 0) return false;
+            if (useInventory && Balls <= 0) return false;
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying
                 && GameManager.Instance.State != GameState.Tutorial) return false;
 
-            Balls--;
+            if (useInventory) Balls--;
             var ball = pool.Count > 0 ? pool.Dequeue() : CreateBall();
             ball.Launch(this, origin, velocity, settings.ballLifetime);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Throw, origin, 0.6f);
