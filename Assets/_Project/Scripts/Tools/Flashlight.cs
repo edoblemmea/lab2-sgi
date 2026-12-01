@@ -74,9 +74,12 @@ namespace Espectros
             if (handTracked && !keyOn)
             {
                 Pose palm = tracker.PalmPose(HandSide.Right);
-                Vector3 dir = tracker.PalmNormal(HandSide.Right);
+                Vector3 normal = tracker.PalmNormal(HandSide.Right);
+                // La normal de la palma tiembla: se mezcla con la línea cabeza-mano, que es mucho más estable
+                Vector3 headToHand = (palm.position - PlayerHead.Position).normalized;
+                Vector3 dir = Vector3.Slerp(normal, headToHand, settings.flashlightGazeBlend).normalized;
                 transform.SetPositionAndRotation(palm.position + dir * 0.06f,
-                    Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, Vector3.up), 20f * Time.deltaTime));
+                    Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, Vector3.up), 12f * Time.deltaTime));
             }
             else if (PlayerHead.Transform != null)
             {

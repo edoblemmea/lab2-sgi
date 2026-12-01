@@ -41,6 +41,31 @@ namespace Espectros
         readonly float[] releaseDeadline = { -1f, -1f };
         float lastClapTime = -10f;
 
+        // Historial corto de la velocidad de cada palma: el lanzamiento usa la máxima reciente,
+        // no la del instante en que se abre la mano (para entonces la mano ya está frenando)
+        const int HistorySize = 30;
+        readonly Vector3[,] velHistory = new Vector3[2, HistorySize];
+        readonly float[,] velTime = new float[2, HistorySize];
+        readonly int[] velNext = new int[2];
+
+        void RecordVelocity(int h)
+        {
+            velHistory[h, velNext[h]] = tracker.PalmVelocity((HandSide)h);
+            velTime[h, velNext[h]] = Time.time;
+            velNext[h] = (velNext[h] + 1) % HistorySize;
+        }
+
+        Vector3 PeakVelocity(int h, float window)
+        {
+            Vector3 best = Vector3.zero;
+            for (int i = 0; i < HistorySize; i++)
+            {
+                if (Time.time - velTime[h, i] > window) continue;
+                if (velHistory[h, i].sqrMagnitude > best.sqrMagnitude) best = velHistory[h, i];
+            }
+            return best;
+        }
+
         void Awake()
         {
             if (tracker == null) tracker = FindAnyObjectByType<HandTracker>();
@@ -76,14 +101,19 @@ namespace Espectros
         {
             if (tracker == null) return;
 
+            float window = GameSettings.Instance.throwVelocityWindow;
+            for (int h = 0; h < 2; h++)
+                if (tracker.IsTracked((HandSide)h)) RecordVelocity(h);
+
             // Lanzamiento: la mano se abre (fin del puño o del pellizco) mientras se mueve rápido
             for (int h = 0; h < 2; h++)
             {
                 if (releaseDeadline[h] < 0f) continue;
                 var side = (HandSide)h;
-                if (Time.time > releaseDeadline[h] || !tracker.IsTracked(side)) { releaseDeadline[h] = -1f; continue; }
+                if (Time.time > releaseDeadline[h]) { releaseDeadline[h] = -1f; continue; }
 
-                Vector3 v = tracker.PalmVelocity(side);
+                // Velocidad máxima de los últimos instantes (aunque el casco pierda la mano al lanzar rápido)
+                Vector3 v = PeakVelocity(h, window + throwWindow);
                 if (v.magnitude >= throwMinSpeed)
                 {
                     releaseDeadline[h] = -1f;

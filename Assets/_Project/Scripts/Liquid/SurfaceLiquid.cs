@@ -88,9 +88,17 @@ namespace Espectros
 
         public LiquidPuddle SpawnFromHit(RaycastHit hit, Color color, float radius)
         {
-            if (!(hit.collider is MeshCollider mc) || hit.triangleIndex < 0) return null;
+            if (!(hit.collider is MeshCollider mc) || hit.triangleIndex < 0)
+            {
+                Debug.LogWarning($"[Espectros] Charco: el impacto no es sobre la mesh de la escena ({hit.collider.name})");
+                return null;
+            }
             var graph = GetGraph(mc);
-            if (graph == null || hit.triangleIndex >= graph.TriangleCount) return null;
+            if (graph == null || hit.triangleIndex >= graph.TriangleCount)
+            {
+                Debug.LogWarning($"[Espectros] Charco: la mesh {mc.name} ha cambiado o no se puede leer (triángulo {hit.triangleIndex})");
+                return null;
+            }
 
             var puddle = GetPuddle();
             float t0 = Time.realtimeSinceStartup;

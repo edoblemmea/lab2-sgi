@@ -87,13 +87,13 @@ namespace Espectros
         public float puddleRadius = 0.35f;
         [Tooltip("Tiempo que tarda en extenderse (s)")]
         public float puddleSpreadTime = 1.5f;
-        public int maxPuddles = 20;
+        public int maxPuddles = 30;
         [Tooltip("Coste extra al subir: ×(1 + factor·pendiente)")]
         public float liquidUpCost = 3f;
         [Tooltip("Coste al bajar (menos de 1 para que escurra)")]
         public float liquidDownCost = 0.7f;
         [Tooltip("Separación del charco respecto a la superficie (m)")]
-        public float liquidSurfaceOffset = 0.003f;
+        public float liquidSurfaceOffset = 0.01f;
 
         [Header("Jugadora")]
         public int maxHearts = 3;
@@ -144,6 +144,18 @@ namespace Espectros
         [Tooltip("Brillo del borde del fantasma invisible revelado")]
         public float revealedGlow = 1.4f;
 
+        [Header("Puntería (ayudas)")]
+        [Tooltip("Cuánto se corrige la dirección del lanzamiento hacia donde mira la cabeza (0-1)")]
+        [Range(0f, 1f)] public float throwGazeBlend = 0.35f;
+        [Tooltip("Ángulo máximo para que la pelota o la pintura se desvíen hacia un fantasma (grados)")]
+        public float aimAssistAngle = 20f;
+        [Tooltip("Fuerza de esa ayuda (0 = nada, 1 = directo al fantasma)")]
+        [Range(0f, 1f)] public float aimAssistStrength = 0.7f;
+        [Tooltip("Cuánto se corrige la dirección de la linterna hacia la línea cabeza-mano (0-1)")]
+        [Range(0f, 1f)] public float flashlightGazeBlend = 0.4f;
+        [Tooltip("Ventana para medir la velocidad del lanzamiento: se usa la máxima de este tiempo (s)")]
+        public float throwVelocityWindow = 0.15f;
+
         [Header("Puntos")]
         public int killScore = 100;
         [Tooltip("Puntos extra por cada rebote antes de dar al fantasma (carambola)")]
@@ -190,7 +202,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 4;
+        const int CurrentVersion = 5;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -227,6 +239,12 @@ namespace Espectros
                 // Sonar más frecuente y siluetas más largas, para que dé tiempo a apuntar
                 sonarCooldown = 3f;
                 sonarSilhouetteTime = 2.5f;
+            }
+            if (settingsVersion < 5)
+            {
+                // Charcos 1 cm por encima de la superficie: a 3 mm se perdían por la precisión de profundidad
+                liquidSurfaceOffset = 0.01f;
+                maxPuddles = 30;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);

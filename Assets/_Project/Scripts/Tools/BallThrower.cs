@@ -74,7 +74,10 @@ namespace Espectros
         {
             if (kind != ThrowKind.Fist) return; // el pellizco es para la pintura (extra)
             float speed = Mathf.Clamp(velocity.magnitude * settings.ballThrowMultiplier, settings.ballMinSpeed, settings.ballMaxSpeed);
-            Throw(origin, velocity.normalized * speed);
+            // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma travieso
+            Vector3 dir = AimAssist.ThrowDirection(origin, velocity,
+                g => g.Type != null && g.Type.weakness == GhostWeakness.Ball && g.IsSeenByPlayer());
+            Throw(origin, dir * speed);
         }
 
         void Update()

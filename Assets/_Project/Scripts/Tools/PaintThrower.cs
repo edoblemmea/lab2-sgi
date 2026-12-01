@@ -48,7 +48,10 @@ namespace Espectros
         {
             if (kind != ThrowKind.Pinch) return;
             float speed = Mathf.Clamp(velocity.magnitude * settings.paintThrowMultiplier, settings.paintMinSpeed, settings.paintMaxSpeed);
-            Throw(origin, velocity.normalized * speed);
+            // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma invisible (aunque no se vea)
+            Vector3 dir = AimAssist.ThrowDirection(origin, velocity,
+                g => g.Type != null && g.Type.weakness == GhostWeakness.PaintThenFlashlight);
+            Throw(origin, dir * speed);
         }
 
         void Update()

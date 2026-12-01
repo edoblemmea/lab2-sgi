@@ -20,7 +20,7 @@ MonoBehaviour:
     count: 2
     spawnAfterOthers: 0
   - type: {fileID: 11400000, guid: 8764b1d0a1202e54b95d5f53a88fde8c, type: 2}
-    count: 2
+    count: 1
     spawnAfterOthers: 1
   duration: 110
   spawnInterval: 6

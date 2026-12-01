@@ -384,9 +384,14 @@ namespace Espectros
                 yield return null;
             }
 
+            // Si ha muerto dentro de una pared o un mueble, sale primero hacia la jugadora
+            // (desde dentro de la geometría los rayos no chocan con la mesh y no habría charco)
+            int mask = Layers.SceneMeshMask;
+            for (int i = 0; i < 20 && Physics.CheckSphere(transform.position, 0.04f, Layers.OccluderMask, QueryTriggerInteraction.Ignore); i++)
+                transform.position = Vector3.MoveTowards(transform.position, PlayerHead.Position, 0.05f);
+
             // Cae como una gota hasta tocar la mesh
             float v = 0f, fallen = 0f;
-            int mask = Layers.SceneMeshMask;
             RaycastHit hit = default;
             bool landed = false;
             while (fallen < 4f)
@@ -403,8 +408,16 @@ namespace Espectros
                 yield return null;
             }
 
+            // Si no ha encontrado suelo (agujero en el escaneo), busca la mesh más cercana por debajo con una esfera
+            if (!landed)
+                landed = Physics.SphereCast(transform.position + Vector3.up * 0.3f, 0.25f, Vector3.down, out hit, 4f, mask, QueryTriggerInteraction.Ignore);
+
             if (landed && SurfaceLiquid.Instance != null)
-                SurfaceLiquid.Instance.Spawn(hit.point, hit.normal, Type.color, settings.puddleRadius);
+            {
+                var puddle = SurfaceLiquid.Instance.Spawn(hit.point, hit.normal, Type.color, settings.puddleRadius);
+                if (puddle == null) Debug.LogWarning($"[Espectros] No se pudo crear el charco en {hit.point} (sobre {hit.collider.name})");
+            }
+            else Debug.LogWarning($"[Espectros] El fantasma no ha encontrado la mesh debajo en {transform.position}: sin charco");
 
             Died?.Invoke(this);
             Destroy(gameObject);
