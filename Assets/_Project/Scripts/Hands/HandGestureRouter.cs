@@ -115,7 +115,8 @@ namespace Espectros
         // vale con cualquiera de las dos, así se pierden menos lanzamientos
         public void FistPerformed(int hand) { if (hand is 0 or 1) detectorFist[hand] = true; }
         public void FistEnded(int hand) { if (hand is 0 or 1) detectorFist[hand] = false; }
-        public void PinchPerformed(int hand) => StartHold(hand, ThrowKind.Pinch);
+        // Si los dedos están recogidos (mano medio cerrada) es el gesto de la pelota, aunque el pulgar toque el índice
+        public void PinchPerformed(int hand) { if (hand is 0 or 1 && !gripClosed[hand]) StartHold(hand, ThrowKind.Pinch); }
         public void PinchEnded(int hand) => Release(hand, ThrowKind.Pinch);
 
         void StartHold(int hand, ThrowKind kind)

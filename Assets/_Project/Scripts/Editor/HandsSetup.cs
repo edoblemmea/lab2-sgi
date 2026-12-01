@@ -48,10 +48,12 @@ namespace Espectros.EditorTools
 
             var pinch = GetOrCreate<XRHandShape>("HS_Pinch", s => s.fingerShapeConditions = new()
             {
-                // Pulgar tocando el índice...
+                // Pulgar tocando el índice y los otros tres dedos estirados (gesto de «OK»),
+                // para no confundirlo con la mano medio cerrada de la pelota
                 Condition(XRHandFingerID.Index, XRFingerShapeType.Pinch, 1f, 0f, 0.25f),
-                // ...y el corazón sin cerrar del todo, para no confundirlo con el puño
-                Curl(XRHandFingerID.Middle, 0f, 0.6f, 0f),
+                Curl(XRHandFingerID.Middle, 0f, 0.45f, 0f),
+                Curl(XRHandFingerID.Ring, 0f, 0.5f, 0f),
+                Curl(XRHandFingerID.Little, 0f, 0.55f, 0f),
             });
 
             var palmForward = GetOrCreate<XRHandPose>("HP_PalmForward", p =>

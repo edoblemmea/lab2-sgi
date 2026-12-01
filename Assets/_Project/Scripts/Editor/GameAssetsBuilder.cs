@@ -162,6 +162,7 @@ namespace Espectros.EditorTools
                 if (changed) EditorUtility.SetDirty(r);
             }
 
+            UpdatePinchShape();
             AssetDatabase.SaveAssets();
 
             int okRounds = a.rounds.FindAll(r => r != null && AssetDatabase.Contains(r)).Count;
@@ -173,6 +174,36 @@ namespace Espectros.EditorTools
         }
 
         static string Ok(Object o) => o != null && AssetDatabase.Contains(o) ? "OK" : "FALTA";
+
+        // Pellizco = pulgar con índice Y corazón, anular y meñique estirados (gesto de «OK»),
+        // para no confundirlo con la mano medio cerrada de la pelota
+        static void UpdatePinchShape()
+        {
+            const string path = "Assets/_Project/Gestures/HS_Pinch.asset";
+            var shape = AssetDatabase.LoadAssetAtPath<UnityEngine.XR.Hands.Gestures.XRHandShape>(path);
+            if (shape == null || shape.fingerShapeConditions == null || shape.fingerShapeConditions.Count >= 4) return;
+            shape.fingerShapeConditions = new System.Collections.Generic.List<UnityEngine.XR.Hands.Gestures.XRFingerShapeCondition>
+            {
+                FingerCondition(UnityEngine.XR.Hands.XRHandFingerID.Index, UnityEngine.XR.Hands.Gestures.XRFingerShapeType.Pinch, 1f, 0f, 0.25f),
+                FingerCondition(UnityEngine.XR.Hands.XRHandFingerID.Middle, UnityEngine.XR.Hands.Gestures.XRFingerShapeType.FullCurl, 0f, 0.45f, 0f),
+                FingerCondition(UnityEngine.XR.Hands.XRHandFingerID.Ring, UnityEngine.XR.Hands.Gestures.XRFingerShapeType.FullCurl, 0f, 0.5f, 0f),
+                FingerCondition(UnityEngine.XR.Hands.XRHandFingerID.Little, UnityEngine.XR.Hands.Gestures.XRFingerShapeType.FullCurl, 0f, 0.55f, 0f),
+            };
+            EditorUtility.SetDirty(shape);
+            Debug.Log("[Espectros] Gesto de pellizco actualizado: pulgar con índice y los otros tres dedos estirados");
+        }
+
+        static UnityEngine.XR.Hands.Gestures.XRFingerShapeCondition FingerCondition(UnityEngine.XR.Hands.XRHandFingerID finger,
+            UnityEngine.XR.Hands.Gestures.XRFingerShapeType type, float desired, float upper, float lower) =>
+            new UnityEngine.XR.Hands.Gestures.XRFingerShapeCondition
+            {
+                fingerID = finger,
+                targets = new[]
+                {
+                    new UnityEngine.XR.Hands.Gestures.XRFingerShapeCondition.Target
+                    { shapeType = type, desired = desired, upperTolerance = upper, lowerTolerance = lower }
+                }
+            };
 
         // ---------- Fase 3: pelota, estrella y capa de color del fantasma ----------
 
