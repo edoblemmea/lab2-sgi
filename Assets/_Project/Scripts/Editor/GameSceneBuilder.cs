@@ -162,6 +162,9 @@ namespace Espectros.EditorTools
             var keys = GetOrAdd<DebugKeys>(sys);
             Set(keys, "invisibleType", a.invisibleGhost);
             GetOrAdd<AudioManager>(sys);
+            var held = GetOrAdd<HeldProjectileView>(sys);
+            Set(held, "ballMaterial", a.ball);
+            Set(held, "paintMaterial", a.paint);
             var throwDebug = GetOrAdd<ThrowDebugView>(sys);
             Set(throwDebug, "lineMaterial", a.debugSpot);
             GetOrAdd<ScoreManager>(sys);
@@ -302,24 +305,25 @@ namespace Espectros.EditorTools
             panel.transform.SetParent(root.transform, false);
             panel.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             var prt = (RectTransform)panel.transform;
-            prt.sizeDelta = new Vector2(220f, 170f);
+            prt.sizeDelta = new Vector2(220f, 215f);
             prt.localScale = Vector3.one * 0.0006f; // 220 px = 13 cm
 
             var sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            var bg = NewUI("Background", panel.transform, new Vector2(0f, 0f), new Vector2(220f, 170f));
+            var bg = NewUI("Background", panel.transform, new Vector2(0f, 0f), new Vector2(220f, 215f));
             var bgImg = bg.AddComponent<Image>();
             bgImg.sprite = sprite;
             bgImg.type = Image.Type.Sliced;
             bgImg.color = new Color(0.08f, 0.1f, 0.14f, 0.9f);
 
-            var title = NewUI("Title", panel.transform, new Vector2(0f, 62f), new Vector2(200f, 30f)).AddComponent<TextMeshProUGUI>();
+            var title = NewUI("Title", panel.transform, new Vector2(0f, 85f), new Vector2(200f, 30f)).AddComponent<TextMeshProUGUI>();
             title.text = "Espectros";
             title.fontSize = 20;
             title.alignment = TextAlignmentOptions.Center;
 
-            var restart = MakeButton(panel.transform, "Btn_Restart", new Vector2(0f, 22f), "Reiniciar ronda", sprite, out _);
-            var diff = MakeButton(panel.transform, "Btn_Difficulty", new Vector2(0f, -22f), "Dificultad: Normal", sprite, out var diffLabel);
-            var dbg = MakeButton(panel.transform, "Btn_Debug", new Vector2(0f, -66f), "Depuración: OFF", sprite, out var dbgLabel);
+            var ammo = MakeButton(panel.transform, "Btn_Ammo", new Vector2(0f, 45f), "Lanzar: Pelota", sprite, out var ammoLabel);
+            var restart = MakeButton(panel.transform, "Btn_Restart", new Vector2(0f, 1f), "Reiniciar ronda", sprite, out _);
+            var diff = MakeButton(panel.transform, "Btn_Difficulty", new Vector2(0f, -43f), "Dificultad: Normal", sprite, out var diffLabel);
+            var dbg = MakeButton(panel.transform, "Btn_Debug", new Vector2(0f, -87f), "Depuración: OFF", sprite, out var dbgLabel);
 
             Set(wm, "tracker", Object.FindAnyObjectByType<HandTracker>());
             Set(wm, "panel", panel);
@@ -328,6 +332,8 @@ namespace Espectros.EditorTools
             Set(wm, "debugButton", dbg);
             Set(wm, "difficultyLabel", diffLabel);
             Set(wm, "debugLabel", dbgLabel);
+            Set(wm, "ammoButton", ammo);
+            Set(wm, "ammoLabel", ammoLabel);
             panel.SetActive(false);
         }
 

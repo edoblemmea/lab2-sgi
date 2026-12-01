@@ -4,6 +4,7 @@ using UnityEngine;
 namespace Espectros
 {
     public enum Difficulty { Easy, Normal, Hard }
+    public enum ThrowAmmo { Ball, Paint }
 
     // Todos los valores ajustables del juego en un único sitio (editable en el inspector).
     // El menú de muñeca solo tiene que cambiar estos valores y llamar a NotifyChanged().
@@ -159,17 +160,23 @@ namespace Espectros
         public float throwMinSpeed = 0.9f;
         [Tooltip("Lanzar con el pellizco del sistema de la mano IZQUIERDA (pulgar+índice = pelota, pulgar+corazón = pintura). " +
                  "Si se desactiva, se usan los gestos de puño y de «OK» de cualquier mano")]
-        public bool throwWithSystemPinch = true;
+        public bool throwWithSystemPinch = false;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
         public float systemPinchGrab = 0.75f;
         [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]
         public float systemPinchRelease = 0.35f;
+        [Tooltip("Qué se lanza al agarrar y lanzar (se cambia en el menú de muñeca)")]
+        public ThrowAmmo throwAmmo = ThrowAmmo.Ball;
+        [Tooltip("Tiempo con la mano cerrada para que aparezca la pelota en la mano (s)")]
+        public float grabHoldTime = 0.1f;
+        [Tooltip("Si la mano iba a esta velocidad y frena, sale disparada aunque no se detecte que se abre (m/s)")]
+        public float swingReleaseSpeed = 1.8f;
         [Tooltip("Tiempo del recorrido de la mano que se usa para la dirección del lanzamiento (s)")]
         public float throwDirectionWindow = 0.15f;
         [Tooltip("Puño cerrado si la distancia media de las puntas de los dedos a la palma es menor que esto (m)")]
-        public float fistCloseDistance = 0.085f;
+        public float fistCloseDistance = 0.08f;
         [Tooltip("Mano abierta (suelta la pelota) si esa distancia es mayor que esto (m)")]
-        public float fistOpenDistance = 0.105f;
+        public float fistOpenDistance = 0.10f;
 
         [Header("Puntos")]
         public int killScore = 100;
@@ -217,7 +224,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 6;
+        const int CurrentVersion = 7;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -268,6 +275,14 @@ namespace Espectros
                 fistCloseDistance = 0.085f;
                 fistOpenDistance = 0.105f;
             }
+            if (settingsVersion < 7)
+            {
+                // Agarrar y lanzar (no pellizco); pelota o pintura según el menú de muñeca
+                throwWithSystemPinch = false;
+                throwAmmo = ThrowAmmo.Ball;
+                fistCloseDistance = 0.08f;
+                fistOpenDistance = 0.10f;
+            }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
         }
@@ -285,6 +300,11 @@ namespace Espectros
         public void CycleDifficulty() => SetDifficulty((Difficulty)(((int)difficulty + 1) % 3));
         public void SetDebugMode(bool on) { debugMode = on; NotifyChanged(); }
         public void ToggleDebugMode() => SetDebugMode(!debugMode);
+        public void ToggleAmmo()
+        {
+            throwAmmo = throwAmmo == ThrowAmmo.Ball ? ThrowAmmo.Paint : ThrowAmmo.Ball;
+            NotifyChanged();
+        }
 
         public void NotifyChanged()
         {

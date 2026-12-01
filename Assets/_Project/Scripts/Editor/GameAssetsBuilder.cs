@@ -28,10 +28,10 @@ namespace Espectros.EditorTools
             public List<RoundConfig> rounds = new List<RoundConfig>();
         }
 
-        const string InvisibleHint = "¡Fantasma invisible! Escucha de dónde viene su lamento, lánzale pintura " +
-                                     "(mano izquierda: pulgar y corazón, lanza y suelta) y después ilumínalo con la linterna";
+        const string InvisibleHint = "¡Fantasma invisible! Escucha de dónde viene su lamento, elige «Lanzar: Pintura» " +
+                                     "en el menú de muñeca, lánzasela y después ilumínalo con la linterna";
         const string MischiefHint = "¡Fantasma travieso! La luz solo lo espanta: dale con la pelota " +
-                                    "(mano izquierda: pulgar e índice, lanza y suelta). Si rebota antes, ¡carambola!";
+                                    "(coge, lanza y abre la mano). Si rebota antes, ¡carambola!";
 
         public static Assets EnsureAll()
         {

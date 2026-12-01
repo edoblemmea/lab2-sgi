@@ -24,6 +24,7 @@ namespace Espectros
         };
 
         public event System.Action Thrown;
+        public Color NextColor => palette.Length > 0 ? palette[colorIndex % palette.Length] : Color.magenta;
 
         readonly Queue<PaintBlob> pool = new Queue<PaintBlob>();
         GameSettings settings;

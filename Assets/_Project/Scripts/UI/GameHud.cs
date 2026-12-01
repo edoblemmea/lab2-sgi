@@ -82,7 +82,8 @@ namespace Espectros
             var sonar = Sonar.Instance;
             string sonarText = sonar == null ? "-" : sonar.IsReady ? "<color=#60e0ff>listo</color>" : $"{sonar.CooldownLeft:0}s";
 
-            statusText.text = $"Ronda {gm.RoundIndex + 1}/{gm.RoundCount}   {time}   {hearts}   Puntos: {Score}\n" +
+            string ammo = GameSettings.Instance.throwAmmo == ThrowAmmo.Ball ? "Pelota" : "<color=#ff7ad9>Pintura</color>";
+            statusText.text = $"Ronda {gm.RoundIndex + 1}/{gm.RoundCount}   {time}   {hearts}   Puntos: {Score}   Lanzar: {ammo}\n" +
                               $"Fantasmas: {ghosts}   Linterna: {battery}   Pelotas: {balls}   Estrellas: {StarWallet.Stars}   Sonar: {sonarText}";
         }
     }

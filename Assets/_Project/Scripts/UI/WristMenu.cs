@@ -20,6 +20,8 @@ namespace Espectros
         [SerializeField] Button restartButton;
         [SerializeField] Button difficultyButton;
         [SerializeField] Button debugButton;
+        [SerializeField] Button ammoButton;
+        [SerializeField] TMP_Text ammoLabel;
         [SerializeField] TMP_Text difficultyLabel;
         [SerializeField] TMP_Text debugLabel;
         [Tooltip("Distancia del panel a la muñeca, hacia la cara interna (m)")]
@@ -42,7 +44,8 @@ namespace Espectros
             if (restartButton != null) restartButton.onClick.AddListener(OnRestart);
             if (difficultyButton != null) difficultyButton.onClick.AddListener(OnDifficulty);
             if (debugButton != null) debugButton.onClick.AddListener(OnDebug);
-            buttons = new[] { restartButton, difficultyButton, debugButton };
+            if (ammoButton != null) ammoButton.onClick.AddListener(OnAmmo);
+            buttons = new[] { ammoButton, restartButton, difficultyButton, debugButton };
             settings.Changed += RefreshLabels;
             RefreshLabels();
             SetOpen(false);
@@ -56,12 +59,14 @@ namespace Espectros
         void OnRestart() { if (GameManager.Instance != null) GameManager.Instance.RestartRound(); }
         void OnDifficulty() => settings.CycleDifficulty();
         void OnDebug() => settings.ToggleDebugMode();
+        void OnAmmo() => settings.ToggleAmmo();
 
         void RefreshLabels()
         {
             string[] names = { "Fácil", "Normal", "Difícil" };
             if (difficultyLabel != null) difficultyLabel.text = "Dificultad: " + names[(int)settings.difficulty];
             if (debugLabel != null) debugLabel.text = "Depuración: " + (settings.debugMode ? "ON" : "OFF");
+            if (ammoLabel != null) ammoLabel.text = "Lanzar: " + (settings.throwAmmo == ThrowAmmo.Ball ? "Pelota" : "Pintura");
         }
 
         void Update()
@@ -144,6 +149,7 @@ namespace Espectros
             if (kb.digit1Key.wasPressedThisFrame) OnRestart();
             if (kb.digit2Key.wasPressedThisFrame) OnDifficulty();
             if (kb.digit3Key.wasPressedThisFrame) OnDebug();
+            if (kb.digit4Key.wasPressedThisFrame) OnAmmo();
             if (kb.mKey.wasPressedThisFrame) { forcedOpen = !open; SetOpen(!open); }
 #endif
         }
