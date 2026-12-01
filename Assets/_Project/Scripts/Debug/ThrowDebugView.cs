@@ -76,7 +76,8 @@ namespace Espectros
                 bool tracked = tracker != null && tracker.IsTracked(side);
                 label.gameObject.SetActive(tracked);
                 if (!tracked || router == null) continue;
-                string state = router.IsHoldingFist(side) ? "<color=#ffd84d>PELOTA</color>"
+                string state = router.IsMotionArmed(side) ? "<color=#7dff8a>LANZANDO</color>"
+                             : router.IsHoldingFist(side) ? "<color=#ffd84d>PELOTA</color>"
                              : router.IsHoldingPinch(side) ? "<color=#ff7ad9>PINTURA</color>"
                              : "<color=#9fe7ff>SUELTA</color>";
                 string detail = settings.throwWithSystemPinch

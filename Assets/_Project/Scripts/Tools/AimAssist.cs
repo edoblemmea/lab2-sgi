@@ -16,6 +16,20 @@ namespace Espectros
             return TowardsGhost(origin, dir, isTarget);
         }
 
+        // Dirección desde 'origin' (la mano) hacia el punto que se ve en el centro de la vista (la mira):
+        // así la pelota siempre va adonde miras, salga de la mano que salga
+        public static Vector3 GazeDirection(Vector3 origin, System.Func<GhostController, bool> isTarget)
+        {
+            var head = PlayerHead.Transform;
+            if (head == null) return Vector3.forward;
+            Vector3 target = head.position + head.forward * 6f;
+            if (Physics.Raycast(head.position, head.forward, out var hit, 10f, Layers.OccluderMask, QueryTriggerInteraction.Ignore))
+                target = hit.point;
+            Vector3 dir = (target - origin).normalized;
+            if (Vector3.Dot(dir, head.forward) < 0.3f) dir = head.forward; // objetivo demasiado cerca o detrás de la mano
+            return TowardsGhost(origin, dir, isTarget);
+        }
+
         public static Vector3 TowardsGhost(Vector3 origin, Vector3 dir, System.Func<GhostController, bool> isTarget)
         {
             var s = GameSettings.Instance;

@@ -5,6 +5,8 @@ namespace Espectros
 {
     public enum Difficulty { Easy, Normal, Hard }
     public enum ThrowAmmo { Ball, Paint }
+    // Motion: movimiento de lanzar hacia donde miras (sin cerrar la mano). Grab: agarrar y lanzar. SystemPinch: pellizco.
+    public enum ThrowMode { Motion, Grab, SystemPinch }
 
     // Todos los valores ajustables del juego en un único sitio (editable en el inspector).
     // El menú de muñeca solo tiene que cambiar estos valores y llamar a NotifyChanged().
@@ -161,6 +163,16 @@ namespace Espectros
         [Tooltip("Lanzar con el pellizco del sistema de la mano IZQUIERDA (pulgar+índice = pelota, pulgar+corazón = pintura). " +
                  "Si se desactiva, se usan los gestos de puño y de «OK» de cualquier mano")]
         public bool throwWithSystemPinch = false;
+        [Tooltip("Cómo se lanza: Motion = movimiento de lanzar hacia la mira (recomendado); Grab = agarrar y abrir; SystemPinch = pellizco")]
+        public ThrowMode throwMode = ThrowMode.Motion;
+        [Tooltip("Modo Motion: velocidad mínima del movimiento de lanzar (m/s)")]
+        public float motionThrowSpeed = 1.6f;
+        [Tooltip("Modo Motion: cuánto tiene que ir hacia delante el movimiento (1 = justo hacia donde miras)")]
+        [Range(0f, 1f)] public float motionForwardDot = 0.55f;
+        [Tooltip("Modo Motion: tiempo mínimo entre dos lanzamientos (s)")]
+        public float motionThrowCooldown = 0.6f;
+        [Tooltip("Mostrar la mira en el centro de la vista")]
+        public bool showCrosshair = true;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
         public float systemPinchGrab = 0.75f;
         [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]
@@ -224,7 +236,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 7;
+        const int CurrentVersion = 8;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -282,6 +294,11 @@ namespace Espectros
                 throwAmmo = ThrowAmmo.Ball;
                 fistCloseDistance = 0.08f;
                 fistOpenDistance = 0.10f;
+            }
+            if (settingsVersion < 8)
+            {
+                // Lanzar con el movimiento hacia la mira (sin cerrar la mano)
+                throwMode = ThrowMode.Motion;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);

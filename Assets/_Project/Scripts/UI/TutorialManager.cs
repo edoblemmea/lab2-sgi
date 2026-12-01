@@ -55,7 +55,7 @@ namespace Espectros
                 text = "LINTERNA\nAbre la mano derecha con la palma hacia delante\n<size=70%>(en el editor: mantén F)</size>",
                 autoComplete = () => flashlightOnTime > 1f,
             });
-            steps.Add(new Step { text = "PELOTA\nCierra la mano como si cogieras una pelota, lanza el brazo y ábrela\n<size=70%>(en el editor: B)</size>" });
+            steps.Add(new Step { text = "PELOTA\nMira al objetivo (la mira +) y haz el gesto de lanzar con la mano\n<size=70%>(en el editor: B)</size>" });
             steps.Add(new Step { text = "SONAR\nDa una palmada para ver a los fantasmas a través de los muebles\n<size=70%>(en el editor: C)</size>" });
             steps.Add(new Step { text = "MENÚ\nGira la mano izquierda y mírate la muñeca\n<size=70%>(en el editor: M)</size>" });
             current = -1;

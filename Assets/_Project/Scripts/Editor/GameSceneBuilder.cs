@@ -274,6 +274,9 @@ namespace Espectros.EditorTools
             Set(gh, "statusText", status);
             Set(gh, "messageText", message);
             Set(gh, "flashlight", Object.FindAnyObjectByType<Flashlight>());
+            var cross = MakeText("Crosshair", hud.transform, new Vector3(0f, 0f, 1.5f), 1.2f, new Vector2(0.3f, 0.3f));
+            cross.text = "+";
+            Set(gh, "crosshair", cross);
 
             var tutorial = MakeText("TutorialText", hud.transform, new Vector3(0f, -0.12f, 0.8f), 0.45f, new Vector2(1.1f, 0.4f));
             tutorial.color = new Color(0.85f, 0.95f, 1f);

@@ -11,6 +11,8 @@ namespace Espectros
         [SerializeField] TMP_Text statusText;
         [SerializeField] TMP_Text messageText;
         [SerializeField] Flashlight flashlight;
+        [Tooltip("Mira en el centro de la vista: adonde van la pelota y la pintura")]
+        [SerializeField] TMP_Text crosshair;
 
         GameManager gm;
         GhostSpawner spawner;
@@ -65,6 +67,13 @@ namespace Espectros
         void Update()
         {
             if (messageText != null && Time.time > messageUntil) messageText.text = "";
+            if (crosshair != null)
+            {
+                var s = GameSettings.Instance;
+                bool show = s.showCrosshair && s.throwMode == ThrowMode.Motion && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
+                crosshair.gameObject.SetActive(show);
+                if (show) crosshair.color = s.throwAmmo == ThrowAmmo.Ball ? new Color(1f, 0.6f, 0.25f, 0.9f) : new Color(1f, 0.45f, 0.85f, 0.9f);
+            }
             if (statusText == null || gm == null) return;
 
             if (gm.State == GameState.Tutorial)

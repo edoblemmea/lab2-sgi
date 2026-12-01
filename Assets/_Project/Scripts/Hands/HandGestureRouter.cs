@@ -131,7 +131,49 @@ namespace Espectros
         // Si los dedos están recogidos (mano medio cerrada) es el gesto de la pelota, aunque el pulgar toque el índice
         public void PinchPerformed(int hand) { }
 
-        bool UsingSystemPinch => GameSettings.Instance.throwWithSystemPinch;
+        bool UsingSystemPinch => GameSettings.Instance.throwMode == ThrowMode.SystemPinch;
+        bool UsingMotion => GameSettings.Instance.throwMode == ThrowMode.Motion;
+
+        // Modo Motion: se arma al superar la velocidad hacia delante y se lanza en el pico (cuando empieza a frenar)
+        readonly bool[] motionArmed = new bool[2];
+        readonly float[] motionPeak = new float[2];
+        readonly Vector3[] motionPeakVel = new Vector3[2];
+        readonly float[] nextMotionThrow = new float[2];
+        public bool IsMotionArmed(HandSide side) => motionArmed[(int)side];
+
+        void UpdateMotionThrow(int h, GameSettings s)
+        {
+            var side = (HandSide)h;
+            bool allowed = Time.time >= nextMotionThrow[h]
+                && !(h == 1 && FlashlightActive)      // la derecha no lanza con la linterna encendida
+                && !(h == 0 && WristMenu.IsOpen);     // la izquierda no lanza con el menú abierto
+            Vector3 v = tracker.PalmVelocity(side);
+            float speed = v.magnitude;
+            Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up).normalized;
+            bool forward = speed > 0.01f && Vector3.Dot(v / speed, fwd) >= s.motionForwardDot;
+
+            if (!motionArmed[h])
+            {
+                if (allowed && forward && speed >= s.motionThrowSpeed)
+                {
+                    motionArmed[h] = true;
+                    motionPeak[h] = speed;
+                    motionPeakVel[h] = v;
+                }
+                return;
+            }
+
+            if (speed > motionPeak[h]) { motionPeak[h] = speed; motionPeakVel[h] = v; return; }
+            if (speed < motionPeak[h] * 0.85f || !forward)
+            {
+                // Pasado el pico: lanza (la dirección final la decide el lanzador: hacia la mira)
+                motionArmed[h] = false;
+                nextMotionThrow[h] = Time.time + s.motionThrowCooldown;
+                var kind = AmmoKind;
+                Thrown?.Invoke(side, kind, tracker.PalmPose(side).position, motionPeakVel[h]);
+                Show($"Lanzamiento {kind} {side} {motionPeak[h]:0.0} m/s");
+            }
+        }
 
         // Lee la fuerza del pellizco del sistema de una mano (0 si no está disponible)
         void ReadSystemPinch(int h)
@@ -180,7 +222,12 @@ namespace Espectros
                     ReadSystemPinch(h);
                 }
 
-                if (UsingSystemPinch)
+                if (UsingMotion)
+                {
+                    if (tracked) UpdateMotionThrow(h, s);
+                    else motionArmed[h] = false;
+                }
+                else if (UsingSystemPinch)
                 {
                     // Alternativa: pellizco del sistema (pulgar + índice) con la mano izquierda
                     if (h == 0 && tracked && !WristMenu.IsOpen)
