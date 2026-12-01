@@ -28,6 +28,11 @@ namespace Espectros.EditorTools
             public List<RoundConfig> rounds = new List<RoundConfig>();
         }
 
+        const string InvisibleHint = "¡Fantasma invisible! Escucha de dónde viene su lamento, lánzale pintura " +
+                                     "(mano izquierda: pulgar y corazón, lanza y suelta) y después ilumínalo con la linterna";
+        const string MischiefHint = "¡Fantasma travieso! La luz solo lo espanta: dale con la pelota " +
+                                    "(mano izquierda: pulgar e índice, lanza y suelta). Si rebota antes, ¡carambola!";
+
         public static Assets EnsureAll()
         {
             foreach (var d in new[] { Materials, Ghosts, Prefabs, Rounds }) EnsureFolder(d);
@@ -98,9 +103,10 @@ namespace Espectros.EditorTools
                 t.health = 1.5f;
                 t.weakness = GhostWeakness.PaintThenFlashlight;
                 t.size = 0.45f;
-                t.hint = "¡Fantasma invisible! Escucha de dónde viene su lamento, lánzale pintura (pellizco y soltar) " +
-                         "y después ilumínalo con la linterna";
+                t.hint = InvisibleHint;
             });
+            if (a.invisibleGhost.hint != InvisibleHint) { a.invisibleGhost.hint = InvisibleHint; EditorUtility.SetDirty(a.invisibleGhost); }
+            if (a.mischiefGhost.hint != MischiefHint) { a.mischiefGhost.hint = MischiefHint; EditorUtility.SetDirty(a.mischiefGhost); }
 
             a.ghostPrefab = EnsureGhostPrefab();
             UpdateGhostPrefab(a.ghostPrefab, a.ghostTint, a.ghostPaint);

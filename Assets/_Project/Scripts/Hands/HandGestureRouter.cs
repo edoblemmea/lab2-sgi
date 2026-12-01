@@ -45,6 +45,12 @@ namespace Espectros
         readonly bool[] wasTracked = new bool[2];
         readonly float[] gripDistance = new float[2];
 
+        // Pellizco del sistema (Meta Hand Tracking Aim): fuerza de cada dedo con el pulgar
+        readonly float[] sysPinchIndex = new float[2];
+        readonly float[] sysPinchMiddle = new float[2];
+        public float SystemPinchIndex(HandSide side) => sysPinchIndex[(int)side];
+        public float SystemPinchMiddle(HandSide side) => sysPinchMiddle[(int)side];
+
         // Para la vista de depuración
         public float GripDistance(HandSide side) => gripDistance[(int)side];
         public bool IsHoldingFist(HandSide side) => holding[(int)side] && holdKind[(int)side] == ThrowKind.Fist;
@@ -113,10 +119,24 @@ namespace Espectros
 
         // El puño se detecta de dos formas (la forma de XR Hands y la distancia de los dedos);
         // vale con cualquiera de las dos, así se pierden menos lanzamientos
-        public void FistPerformed(int hand) { if (hand is 0 or 1) detectorFist[hand] = true; }
+        public void FistPerformed(int hand) { if (hand is 0 or 1 && !UsingSystemPinch) detectorFist[hand] = true; }
         public void FistEnded(int hand) { if (hand is 0 or 1) detectorFist[hand] = false; }
         // Si los dedos están recogidos (mano medio cerrada) es el gesto de la pelota, aunque el pulgar toque el índice
-        public void PinchPerformed(int hand) { if (hand is 0 or 1 && !gripClosed[hand]) StartHold(hand, ThrowKind.Pinch); }
+        public void PinchPerformed(int hand) { if (hand is 0 or 1 && !UsingSystemPinch && !gripClosed[hand]) StartHold(hand, ThrowKind.Pinch); }
+
+        bool UsingSystemPinch => GameSettings.Instance.throwWithSystemPinch;
+
+        // Lee la fuerza del pellizco del sistema de una mano (0 si no está disponible)
+        void ReadSystemPinch(int h)
+        {
+            sysPinchIndex[h] = sysPinchMiddle[h] = 0f;
+            var aim = h == 0 ? MetaAimHand.left : MetaAimHand.right;
+            if (aim == null || !aim.added) return;
+            var flags = (MetaAimFlags)aim.aimFlags.ReadValue();
+            if ((flags & MetaAimFlags.Valid) == 0) return;
+            sysPinchIndex[h] = aim.pinchStrengthIndex.ReadValue();
+            sysPinchMiddle[h] = aim.pinchStrengthMiddle.ReadValue();
+        }
         public void PinchEnded(int hand) => Release(hand, ThrowKind.Pinch);
 
         void StartHold(int hand, ThrowKind kind)
@@ -150,12 +170,34 @@ namespace Espectros
                 {
                     Record(h);
                     UpdateGrip(h, s);
+                    ReadSystemPinch(h);
                 }
 
-                // Puño: empieza con cualquiera de las dos detecciones y termina cuando las dos dicen que está abierta
-                bool fist = tracked && (detectorFist[h] || gripClosed[h]);
-                if (fist && !(holding[h] && holdKind[h] == ThrowKind.Fist)) StartHold(h, ThrowKind.Fist);
-                else if (!fist && tracked && holding[h] && holdKind[h] == ThrowKind.Fist) Release(h, ThrowKind.Fist);
+                if (UsingSystemPinch)
+                {
+                    // Mano izquierda: pulgar+índice = pelota, pulgar+corazón = pintura (con histéresis).
+                    // Con el menú de muñeca abierto no se lanza nada.
+                    if (h == 0 && tracked && !WristMenu.IsOpen)
+                    {
+                        if (!holding[h])
+                        {
+                            if (sysPinchIndex[h] >= s.systemPinchGrab) StartHold(h, ThrowKind.Fist);
+                            else if (sysPinchMiddle[h] >= s.systemPinchGrab) StartHold(h, ThrowKind.Pinch);
+                        }
+                        else
+                        {
+                            float strength = holdKind[h] == ThrowKind.Fist ? sysPinchIndex[h] : sysPinchMiddle[h];
+                            if (strength <= s.systemPinchRelease) Release(h, holdKind[h]);
+                        }
+                    }
+                }
+                else
+                {
+                    // Puño: empieza con cualquiera de las dos detecciones y termina cuando las dos dicen que está abierta
+                    bool fist = tracked && (detectorFist[h] || gripClosed[h]);
+                    if (fist && !(holding[h] && holdKind[h] == ThrowKind.Fist)) StartHold(h, ThrowKind.Fist);
+                    else if (!fist && tracked && holding[h] && holdKind[h] == ThrowKind.Fist) Release(h, ThrowKind.Fist);
+                }
 
                 // Al lanzar rápido el casco a veces pierde la mano: si la perdió con el puño cerrado, cuenta como soltar
                 if (!tracked && wasTracked[h] && holding[h])

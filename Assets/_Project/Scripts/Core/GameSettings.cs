@@ -157,6 +157,13 @@ namespace Espectros
         public float throwVelocityWindow = 0.15f;
         [Tooltip("Velocidad mínima de la mano para que cuente como lanzamiento (m/s)")]
         public float throwMinSpeed = 0.9f;
+        [Tooltip("Lanzar con el pellizco del sistema de la mano IZQUIERDA (pulgar+índice = pelota, pulgar+corazón = pintura). " +
+                 "Si se desactiva, se usan los gestos de puño y de «OK» de cualquier mano")]
+        public bool throwWithSystemPinch = true;
+        [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
+        public float systemPinchGrab = 0.75f;
+        [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]
+        public float systemPinchRelease = 0.35f;
         [Tooltip("Tiempo del recorrido de la mano que se usa para la dirección del lanzamiento (s)")]
         public float throwDirectionWindow = 0.15f;
         [Tooltip("Puño cerrado si la distancia media de las puntas de los dedos a la palma es menor que esto (m)")]

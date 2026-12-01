@@ -76,10 +76,13 @@ namespace Espectros
                 bool tracked = tracker != null && tracker.IsTracked(side);
                 label.gameObject.SetActive(tracked);
                 if (!tracked || router == null) continue;
-                string state = router.IsHoldingFist(side) ? "<color=#ffd84d>PUÑO</color>"
-                             : router.IsHoldingPinch(side) ? "<color=#ff7ad9>PELLIZCO</color>"
-                             : "<color=#9fe7ff>ABIERTA</color>";
-                label.text = $"{state}\n{router.GripDistance(side) * 100f:0.0} cm\n{tracker.PalmVelocity(side).magnitude:0.0} m/s";
+                string state = router.IsHoldingFist(side) ? "<color=#ffd84d>PELOTA</color>"
+                             : router.IsHoldingPinch(side) ? "<color=#ff7ad9>PINTURA</color>"
+                             : "<color=#9fe7ff>SUELTA</color>";
+                string detail = settings.throwWithSystemPinch
+                    ? $"índice {router.SystemPinchIndex(side):0.00}  corazón {router.SystemPinchMiddle(side):0.00}"
+                    : $"{router.GripDistance(side) * 100f:0.0} cm";
+                label.text = $"{state}\n{detail}\n{tracker.PalmVelocity(side).magnitude:0.0} m/s";
                 label.transform.position = tracker.PalmPose(side).position + Vector3.up * 0.12f;
             }
 

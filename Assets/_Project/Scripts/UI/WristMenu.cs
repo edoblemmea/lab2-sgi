@@ -33,6 +33,7 @@ namespace Espectros
         Button[] buttons;
 
         public event System.Action Opened;
+        public static bool IsOpen { get; private set; }
 
         void Start()
         {
@@ -151,6 +152,7 @@ namespace Espectros
         {
             if (value && !open) Opened?.Invoke();
             open = value;
+            IsOpen = value;
             if (!value) forcedOpen = false;
             if (panel != null) panel.SetActive(value);
         }
