@@ -46,6 +46,9 @@ namespace Espectros
             Debug.Log($"[Espectros] Carambola de {bounces} rebotes");
         }
 
+        // Mensaje corto en el HUD
+        public void Announce(string message) => Announcement?.Invoke(message);
+
         public void Add(int points)
         {
             Score += points;

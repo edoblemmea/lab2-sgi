@@ -16,6 +16,8 @@ namespace Espectros
         float despawnAt, slowSince;
         int sceneMeshLayer, furnitureLayer;
         float lastBounceSound;
+        Vector3 lastPos;
+        float radius;
 
         void Awake()
         {
@@ -24,6 +26,8 @@ namespace Espectros
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             sceneMeshLayer = Layers.SceneMesh;
             furnitureLayer = Layers.Furniture;
+            var sc = GetComponent<SphereCollider>();
+            radius = sc.radius * Mathf.Max(transform.lossyScale.x, 0.0001f);
         }
 
         public void Launch(BallThrower thrower, Vector3 position, Vector3 velocity, float lifetime)
@@ -32,6 +36,7 @@ namespace Espectros
             Bounces = 0;
             Active = true;
             transform.position = position;
+            lastPos = position;
             gameObject.SetActive(true);
             rb.linearVelocity = velocity;
             rb.angularVelocity = Vector3.zero;
@@ -65,16 +70,46 @@ namespace Espectros
             }
         }
 
+        // A velocidad alta la pelota avanza más que el tamaño del fantasma en un paso de física y el trigger
+        // puede no detectarse: se comprueba todo el recorrido del paso con un SphereCast
+        void FixedUpdate()
+        {
+            if (!Active) return;
+            Vector3 pos = rb.position;
+            Vector3 d = pos - lastPos;
+            float dist = d.magnitude;
+            if (dist > 0.0001f && Physics.SphereCast(lastPos, radius * 1.5f, d / dist, out var hit, dist,
+                    Layers.GhostMask, QueryTriggerInteraction.Collide))
+            {
+                var ghost = hit.collider.GetComponentInParent<GhostController>();
+                if (ghost != null) HitGhost(ghost);
+            }
+            lastPos = pos;
+        }
+
         // Los fantasmas tienen un collider trigger en la capa Ghost
         void OnTriggerEnter(Collider other)
         {
             if (!Active) return;
             var ghost = other.GetComponentInParent<GhostController>();
-            if (ghost == null || !ghost.IsAlive) return;
+            if (ghost != null) HitGhost(ghost);
+        }
 
+        void HitGhost(GhostController ghost)
+        {
+            if (!Active || !ghost.IsAlive) return;
             bool kills = ghost.Type != null && ghost.Type.weakness == GhostWeakness.Ball;
             ghost.HitByBall(Bounces);
-            if (kills && ScoreManager.Instance != null) ScoreManager.Instance.AddCarambola(Bounces);
+            var score = ScoreManager.Instance;
+            if (kills && score != null) score.AddCarambola(Bounces);
+            else if (!kills && score != null && ghost.Type != null)
+            {
+                // Explicar por qué no muere
+                score.Announce(ghost.Type.weakness == GhostWeakness.Flashlight
+                    ? "¡Aturdido! A este, con la linterna"
+                    : "¡Aturdido! A este, con pintura y linterna");
+            }
+            Debug.Log($"[Espectros] Pelota da a fantasma {ghost.Type?.displayName} ({(kills ? "eliminado" : "aturdido")}, {Bounces} rebotes)");
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.GhostHit, transform.position);
             Despawn();
         }
