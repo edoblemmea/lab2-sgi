@@ -198,7 +198,9 @@ namespace Espectros
 
                     if (!holding[h])
                     {
-                        if (closed && !needOpen[h] && !WristMenu.IsOpen && closedTime[h] >= s.grabHoldTime)
+                        // Con el menú de muñeca abierto, la mano izquierda (la que lo sostiene) no agarra
+                        bool blockedByMenu = h == 0 && WristMenu.IsOpen;
+                        if (closed && !needOpen[h] && !blockedByMenu && closedTime[h] >= s.grabHoldTime)
                             StartHold(h, AmmoKind);
                     }
                     else if (!closed)

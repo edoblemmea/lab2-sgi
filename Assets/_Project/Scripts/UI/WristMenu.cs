@@ -15,6 +15,7 @@ namespace Espectros
     public class WristMenu : MonoBehaviour
     {
         [SerializeField] HandTracker tracker;
+        HandGestureRouter router;
         [Tooltip("Raíz del panel (Canvas en espacio de mundo)")]
         [SerializeField] GameObject panel;
         [SerializeField] Button restartButton;
@@ -41,6 +42,7 @@ namespace Espectros
         {
             settings = GameSettings.Instance;
             if (tracker == null) tracker = FindAnyObjectByType<HandTracker>();
+            router = FindAnyObjectByType<HandGestureRouter>();
             if (restartButton != null) restartButton.onClick.AddListener(OnRestart);
             if (difficultyButton != null) difficultyButton.onClick.AddListener(OnDifficulty);
             if (debugButton != null) debugButton.onClick.AddListener(OnDebug);
@@ -116,7 +118,10 @@ namespace Espectros
             Vector3 toHead = (PlayerHead.Position - wrist.position).normalized;
             bool facing = Vector3.Dot(palmNormal, toHead) > (open ? settings.wristMenuOpenDot - 0.15f : settings.wristMenuOpenDot);
             bool still = tracker.PalmVelocity(HandSide.Left).magnitude < settings.wristMenuMaxHandSpeed || open;
-            return facing && still;
+            // Solo con la mano abierta y sin nada agarrado: al cerrar la mano para coger la pelota no se abre (y se cierra)
+            bool handOpen = router == null
+                || (!router.IsHolding(HandSide.Left) && router.GripDistance(HandSide.Left) > settings.fistOpenDistance);
+            return facing && still && handOpen;
         }
 
         // Pulsar con la punta del índice derecho
