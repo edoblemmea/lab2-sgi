@@ -1,0 +1,36 @@
+InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
+UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+
+InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
+UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+
+InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
+UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+
+InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
+UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
+UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+
