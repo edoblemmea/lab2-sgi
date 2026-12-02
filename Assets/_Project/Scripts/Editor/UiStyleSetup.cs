@@ -7,7 +7,8 @@ using UnityEngine.UI;
 
 namespace Espectros.EditorTools
 {
-    // Menú Espectros > Aplicar estilo de texto: Expediente (propuesta F).
+    // Menú Espectros > Aplicar estilo de texto: Ectoplasma (propuesta A, la elegida) o Expediente (propuesta F).
+    // Expediente:
     // Crea las fuentes de TextMeshPro (Special Elite para títulos, Courier Prime Bold para el texto),
     // sus materiales con contorno y sombra para leerse sobre la habitación real, y las aplica al HUD,
     // al tutorial (con ficha de papel detrás) y al menú de muñeca de la escena abierta.
@@ -108,6 +109,120 @@ namespace Espectros.EditorTools
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             Debug.Log($"[Espectros] Estilo Expediente aplicado a {changed} textos. Guarda la escena (Ctrl+S).");
+        }
+
+        // ---------- Propuesta A: Ectoplasma ----------
+        // Creepster (letras que gotean) en verde ectoplasma solo para los mensajes grandes y el título del menú;
+        // el resto en Nunito ExtraBold blanco con contorno oscuro para leerse sobre la habitación real.
+
+        static readonly Color Ecto = new Color(0.725f, 1f, 0.604f);          // #b9ff9a
+        static readonly Color EctoWhite = new Color(0.95f, 1f, 0.94f);       // #f2fff0
+        static readonly Color EctoPanel = new Color(0.055f, 0.125f, 0.055f, 0.82f);
+        static readonly Color EctoButton = new Color(0.25f, 0.55f, 0.22f, 0.55f);
+
+        [MenuItem("Espectros/Aplicar estilo de texto: Ectoplasma")]
+        public static void ApplyEctoplasma()
+        {
+            var title = EnsureFontAsset("Creepster-Regular.ttf", "Creepster SDF");
+            var body = EnsureFontAsset("Nunito-ExtraBold.ttf", "Nunito-ExtraBold SDF");
+            if (title == null || body == null)
+            {
+                EditorUtility.DisplayDialog("Espectros", "No encuentro Creepster o Nunito en Assets/_Project/Fonts.", "Vale");
+                return;
+            }
+
+            // Mensajes: contorno verde oscuro y un halo verde suave (underlay sin desplazamiento)
+            var titleMat = EnsureMaterial(title, "Creepster Glow", m =>
+            {
+                Outline(m, 0.15f, new Color(0.04f, 0.16f, 0.03f, 1f), false);
+                Glow(m, new Color(0.47f, 1f, 0.43f, 0.55f));
+            });
+            var hudMat = EnsureMaterial(body, "Nunito HUD", m => Outline(m, 0.25f, new Color(0f, 0f, 0f, 1f), true));
+            AssetDatabase.SaveAssets();
+
+            int changed = 0;
+            foreach (var t in Object.FindObjectsByType<TextMeshPro>(FindObjectsInactive.Include))
+            {
+                switch (t.gameObject.name)
+                {
+                    case "StatusText":
+                    case "GestureDebugText":
+                        Apply(t, body, hudMat, EctoWhite);
+                        t.fontStyle = FontStyles.Normal;
+                        changed++;
+                        break;
+                    case "MessageText":
+                        Apply(t, title, titleMat, Ecto);
+                        t.characterSpacing = 3f;
+                        t.lineSpacing = 0f;
+                        changed++;
+                        break;
+                    case "TutorialText":
+                        Apply(t, body, hudMat, EctoWhite);
+                        t.fontSize = 0.45f;
+                        t.transform.localRotation = Quaternion.identity;
+                        RemoveCard(t);
+                        changed++;
+                        break;
+                }
+            }
+
+            var menu = Object.FindAnyObjectByType<WristMenu>(FindObjectsInactive.Include);
+            if (menu != null)
+            {
+                var panel = menu.transform.Find("Panel");
+                if (panel != null)
+                {
+                    foreach (var img in panel.GetComponentsInChildren<Image>(true))
+                    {
+                        Undo.RecordObject(img, "Estilo Ectoplasma");
+                        img.color = img.gameObject.name == "Background" ? EctoPanel : EctoButton;
+                    }
+                    foreach (var b in panel.GetComponentsInChildren<Button>(true))
+                    {
+                        var colors = b.colors;
+                        colors.highlightedColor = new Color(0.8f, 1f, 0.75f);
+                        colors.selectedColor = new Color(0.8f, 1f, 0.75f);
+                        colors.pressedColor = new Color(0.55f, 1f, 0.5f);
+                        b.colors = colors;
+                    }
+                    foreach (var t in panel.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    {
+                        Undo.RecordObject(t, "Estilo Ectoplasma");
+                        bool isTitle = t.gameObject.name == "Title";
+                        t.font = isTitle ? title : body;
+                        t.fontSharedMaterial = isTitle ? title.material : body.material;
+                        t.color = isTitle ? Ecto : EctoWhite;
+                        if (isTitle) { t.text = "Espectros"; t.characterSpacing = 5f; }
+                        else t.alignment = TextAlignmentOptions.Center;
+                        if (t.transform.parent != null && t.transform.parent.name == "Btn_Restart") t.text = "Reiniciar ronda";
+                        changed++;
+                    }
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            Debug.Log($"[Espectros] Estilo Ectoplasma aplicado a {changed} textos. Guarda la escena (Ctrl+S).");
+        }
+
+        // Quita la ficha de papel del estilo Expediente (si estaba)
+        static void RemoveCard(TextMeshPro t)
+        {
+            var card = t.transform.Find("Card");
+            if (card != null) Undo.DestroyObjectImmediate(card.gameObject);
+            var tc = t.GetComponent<TextCard>();
+            if (tc != null) Undo.DestroyObjectImmediate(tc);
+        }
+
+        static void Glow(Material m, Color color)
+        {
+            if (!m.HasProperty("_UnderlayColor")) return;
+            m.EnableKeyword("UNDERLAY_ON");
+            m.SetColor("_UnderlayColor", color);
+            m.SetFloat("_UnderlayOffsetX", 0f);
+            m.SetFloat("_UnderlayOffsetY", 0f);
+            if (m.HasProperty("_UnderlayDilate")) m.SetFloat("_UnderlayDilate", 0.4f);
+            m.SetFloat("_UnderlaySoftness", 0.8f);
         }
 
         static void Apply(TMP_Text t, TMP_FontAsset font, Material mat, Color color)

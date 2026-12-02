@@ -215,9 +215,9 @@ namespace Espectros.EditorTools
             Set(tutorial, "tutorialText", tutorialText);
             BuildWristMenu();
 
-            // Estilo de texto elegido (propuesta F); se reaplica porque BuildWristMenu rehace el panel
-            if (AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/Fonts/SpecialElite-Regular.ttf") != null)
-                UiStyleSetup.ApplyExpediente();
+            // Estilo de texto elegido (propuesta A, Ectoplasma); se reaplica porque BuildWristMenu rehace el panel
+            if (AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/Fonts/Creepster-Regular.ttf") != null)
+                UiStyleSetup.ApplyEctoplasma();
         }
 
         static void BuildFlashlight(Camera cam)
