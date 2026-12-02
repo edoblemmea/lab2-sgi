@@ -3,6 +3,15 @@ git status
 git log --oneline -3
 Test-Path Assets\_Project\Scripts\Editor\GameSceneBuilder.cs
 
+nothing added to commit but untracked files present (use "git add" to track)
+PS C:\Users\estudiant.vr> git log --oneline -3
+75b324c (HEAD -> feature/traviesos-y-jefe, origin/feature/traviesos-y-jefe) Log InvalidOperationException for main thread checks
+ccefdf7 Estilo de texto A (Ectoplasma) en lugar del Expediente
+6675849 Pelotas en las mesas: modo Pickup por defecto, búsqueda de la superficie más robusta, suelo si no hay sitio y avisos en el log
+PS C:\Users\estudiant.vr> Test-Path Assets\_Project\Scripts\Editor\GameSceneBuilder.cs
+True
+PS C:\Users\estudiant.vr>
+
 2. La barra de título de la ventana de Unity. Ahí sale la ruta del proyecto abierto. Tiene que coincidir con la carpeta donde ejecutáis los comandos.
 
 3. La consola, con los filtros activados. Arriba a la derecha de la consola hay tres botones con contadores (ⓘ ⚠ ⛔). Si el rojo está desactivado, los errores no se muestran aunque existan. Activad los tres y mirad si aparece algo. Desplegad también el menú Editor de la consola, el que está al lado de «Error Pause», y comprobad que no hay filtros puestos.
