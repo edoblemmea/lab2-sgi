@@ -1,36 +1,13 @@
-InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
-UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+1. La salida de estos comandos, ejecutados en la carpeta que tenéis abierta en Unity:
+git status
+git log --oneline -3
+Test-Path Assets\_Project\Scripts\Editor\GameSceneBuilder.cs
 
-InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
-UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+2. La barra de título de la ventana de Unity. Ahí sale la ruta del proyecto abierto. Tiene que coincidir con la carpeta donde ejecutáis los comandos.
 
-InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
-UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
+3. La consola, con los filtros activados. Arriba a la derecha de la consola hay tres botones con contadores (ⓘ ⚠ ⛔). Si el rojo está desactivado, los errores no se muestran aunque existan. Activad los tres y mirad si aparece algo. Desplegad también el menú Editor de la consola, el que está al lado de «Error Pause», y comprobad que no hay filtros puestos.
 
-InvalidOperationException: EnsureRunningOnMainThread can only be called from the main thread
-UnityEngine.Object.EnsureRunningOnMainThread () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.GetEntityId () (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.IsNativeObjectAlive (UnityEngine.Object o) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.CompareBaseObjects (UnityEngine.Object lhs, UnityEngine.Object rhs) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.Object.op_Inequality (UnityEngine.Object x, UnityEngine.Object y) (at <baf9d421e5ac43acaf162d71aef6a04c>:0)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.InitializeFromSerializedReferences () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:400)
-UnityEngine.XR.Hands.XRHandSkeletonDriver.UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize () (at ./Library/PackageCache/com.unity.xr.hands@0908de89928b/Runtime/XRHandSkeletonDriver.cs:438)
-
+Lo que más sospecho, en este orden:
+- Hay errores de compilación ocultos por el filtro. Unity no carga los menús nuevos mientras haya errores, y se queda con lo último que compiló, que sería lo de main.
+- Unity tiene abierta otra carpeta, la del ZIP o un clon anterior.
+- El cambio de rama no se completó. Por ejemplo, si Unity había modificado algún archivo antes del checkout, git cancela el cambio con un aviso.
