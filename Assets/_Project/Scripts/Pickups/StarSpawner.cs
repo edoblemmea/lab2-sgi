@@ -6,8 +6,8 @@ namespace Espectros
 {
     // Pone estrellas por la habitación durante la ronda, preferiblemente detrás o debajo de los muebles.
     // Hay dos tipos:
-    //   - Dorada: StarWallet.Add() y cada starsPerHeart estrellas da un corazón (y pelotas si no se usan las de los muebles).
-    //   - Azul (batería): recarga la linterna.
+    //   - Dorada: StarWallet.Add() y devuelve un corazón (cada starsPerHeart estrellas) si falta alguno.
+    //   - Azul (batería): recarga la linterna. Salen más y más cerca cuando se está acabando la batería.
     public class StarSpawner : MonoBehaviour
     {
         public static StarSpawner Instance { get; private set; }
@@ -19,6 +19,7 @@ namespace Espectros
         float nextGold, nextBattery, nextLog;
         GameSettings settings;
         bool warnedPrefab;
+        int heartProgress;
 
         public event Action<string> Rewarded; // texto para el HUD
 
@@ -47,18 +48,32 @@ namespace Espectros
             if (gold < settings.starsAtOnce && Time.time >= nextGold)
             {
                 nextGold = Time.time + settings.starRespawnTime;
-                SpawnOne(StarKind.Gold);
+                SpawnOne(StarKind.Gold, false);
             }
-            if (battery < settings.batteryStarsAtOnce && Time.time >= nextBattery)
+
+            // Estrellas azules según la batería: con la linterna casi llena no hacen falta;
+            // cuando se está acabando salen más, enseguida, cerca y a la vista
+            if (flashlight == null) flashlight = FindAnyObjectByType<Flashlight>();
+            float charge = flashlight != null ? flashlight.BatteryFraction : 0.5f;
+            bool urgent = charge < settings.batteryStarUrgentBelow;
+            int wanted = charge >= settings.batteryStarNotNeededAbove ? 0
+                       : urgent ? settings.batteryStarsWhenLow
+                       : settings.batteryStarsAtOnce;
+            if (urgent && !wasUrgent) nextBattery = Time.time; // al entrar en reserva, una ya
+            wasUrgent = urgent;
+            if (battery < wanted && Time.time >= nextBattery)
             {
-                nextBattery = Time.time + settings.batteryStarRespawnTime;
-                SpawnOne(StarKind.Battery);
+                nextBattery = Time.time + (urgent ? settings.batteryStarRespawnTimeLow : settings.batteryStarRespawnTime);
+                SpawnOne(StarKind.Battery, urgent);
             }
         }
 
-        void SpawnOne(StarKind kind)
+        Flashlight flashlight;
+        bool wasUrgent;
+
+        void SpawnOne(StarKind kind, bool urgent)
         {
-            if (!FindSpot(out HidingSpot spot))
+            if (!FindSpot(out HidingSpot spot, urgent))
             {
                 if (Time.time >= nextLog)
                 {
@@ -77,14 +92,21 @@ namespace Espectros
         // 2) Si no queda ninguno libre, uno de esos aunque se vea.
         // 3) Si no hay escondites, junto a un mueble o en el suelo cerca de la jugadora.
         // Siempre a una altura a la que llega la mano.
-        bool FindSpot(out HidingSpot spot)
+        // urgent (sin apenas batería): primero sitios visibles a menos de 2,5 m, para no tener que buscarla a oscuras
+        bool FindSpot(out HidingSpot spot, bool urgent = false)
         {
             spot = null;
             var finder = HidingSpotFinder.Instance;
             if (finder != null)
             {
                 Func<HidingSpot, bool> ok = s => (s.kind == SpotKind.BehindFurniture || s.kind == SpotKind.UnderTable) && Reachable(s.position);
-                spot = finder.Reserve(this, PlayerHead.Position, ok, requireHidden: true, allowFallback: false)
+                if (urgent)
+                {
+                    Func<HidingSpot, bool> near = s => ok(s) && !s.hidden && (s.position - PlayerHead.Position).sqrMagnitude < 2.5f * 2.5f;
+                    spot = finder.Reserve(this, PlayerHead.Position, near, requireHidden: false, allowFallback: false);
+                    if (spot != null) return true;
+                }
+                spot = finder.Reserve(this, PlayerHead.Position, ok, requireHidden: !urgent, allowFallback: false)
                     ?? finder.Reserve(this, PlayerHead.Position, ok, requireHidden: false, allowFallback: false);
                 if (spot != null) return true;
             }
@@ -144,18 +166,25 @@ namespace Espectros
             else
             {
                 StarWallet.Add();
+                // Recupera vida: un corazón cada starsPerHeart estrellas (1 = cada estrella), si falta alguno
+                var health = PlayerHealth.Instance;
+                bool hurt = health != null && health.Hearts < health.MaxHearts;
                 int per = Mathf.Max(1, settings.starsPerHeart);
-                msg = $"Estrella {StarWallet.Stars % per}/{per}";
+                if (hurt) heartProgress++;
+                if (hurt && heartProgress >= per)
+                {
+                    heartProgress = 0;
+                    health.AddHeart();
+                    msg = $"¡Vida recuperada! ({health.Hearts}/{health.MaxHearts})";
+                }
+                else if (hurt) msg = $"Estrella {heartProgress}/{per} para una vida";
+                else msg = "Estrella (vidas al máximo)";
+
                 var thrower = BallThrower.Instance;
                 if (thrower != null && settings.throwMode != ThrowMode.Pickup)
                 {
                     thrower.AddBalls(settings.starBalls);
                     msg += $" · +{settings.starBalls} pelotas";
-                }
-                if (settings.starsPerHeart > 0 && StarWallet.Stars % settings.starsPerHeart == 0 && PlayerHealth.Instance != null)
-                {
-                    PlayerHealth.Instance.AddHeart();
-                    msg = "¡Corazón extra!";
                 }
             }
             Debug.Log($"[Espectros] Estrella recogida ({kind}, {StarWallet.Stars}): {msg}");

@@ -226,13 +226,21 @@ namespace Espectros
         [Tooltip("Pelotas que da")]
         public int starBalls = 2;
         [Tooltip("Cada cuántas estrellas se gana un corazón")]
-        public int starsPerHeart = 5;
+        public int starsPerHeart = 1;
         [Tooltip("Estrellas azules (recargan la linterna) a la vez")]
         public int batteryStarsAtOnce = 1;
         [Tooltip("Segundos hasta que sale otra estrella azul")]
         public float batteryStarRespawnTime = 12f;
         [Tooltip("Segundos de batería que recarga una estrella azul")]
         public float batteryStarRecharge = 30f;
+        [Tooltip("Con la batería por encima de esto (0-1) no salen estrellas azules")]
+        [Range(0f, 1f)] public float batteryStarNotNeededAbove = 0.8f;
+        [Tooltip("Con la batería por debajo de esto (0-1) salen más estrellas azules, enseguida y cerca")]
+        [Range(0f, 1f)] public float batteryStarUrgentBelow = 0.35f;
+        [Tooltip("Estrellas azules a la vez cuando queda poca batería")]
+        public int batteryStarsWhenLow = 2;
+        [Tooltip("Segundos hasta otra estrella azul cuando queda poca batería")]
+        public float batteryStarRespawnTimeLow = 3f;
 
         [Header("Sonar")]
         public float sonarCooldown = 3f;
@@ -259,7 +267,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 10;
+        const int CurrentVersion = 11;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -335,6 +343,11 @@ namespace Espectros
                 pickupRespawnTime = 1.5f;
                 throwAmmo = ThrowAmmo.Ball;
                 ballKeepInRoom = true;
+            }
+            if (settingsVersion < 11)
+            {
+                // Cada estrella dorada devuelve un corazón (antes hacían falta 5)
+                starsPerHeart = 1;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
