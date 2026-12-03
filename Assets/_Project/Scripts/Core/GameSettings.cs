@@ -186,6 +186,8 @@ namespace Espectros
         public float pickupRespawnTime = 1.5f;
         [Tooltip("Modo Pickup: distancia de la mano para coger la pelota (m)")]
         public float pickupDistance = 0.1f;
+        [Tooltip("Modo Pickup: máximo de pelotas lanzadas que se quedan en el suelo para volver a cogerlas")]
+        public int pickupMaxDropped = 8;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
         public float systemPinchGrab = 0.75f;
         [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]

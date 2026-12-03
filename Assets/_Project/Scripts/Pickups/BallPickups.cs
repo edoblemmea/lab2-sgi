@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Espectros
 {
     // Pelotas apoyadas encima de los muebles reales (mesas, estanterías...). Se cogen tocándolas con la mano
-    // (sin cerrar el puño) y se lanzan con el movimiento de lanzar. Al lanzar una, al rato aparece otra
+    // (sin cerrar el puño) y se lanzan con el movimiento de lanzar. Al coger una, al rato aparece otra
     // en otro mueble: hay que moverse por la habitación para recargar.
+    // Las pelotas lanzadas, cuando se paran (en el suelo o en un mueble), se quedan ahí y se pueden volver a coger.
     // Sin manos (editor): se cogen acercando la cabeza y se lanzan con la tecla B.
     public class BallPickups : MonoBehaviour
     {
@@ -20,6 +21,8 @@ namespace Espectros
             public int heldBy = -1; // -1 = en el mueble; 0/1 = mano izquierda/derecha; 2 = cámara (editor)
             public bool active;
             public Vector3 restPos;
+            public bool dropped;     // pelota lanzada que se ha quedado parada (no cuenta para las de los muebles)
+            public float droppedAt;
         }
 
         readonly List<Pickup> pickups = new List<Pickup>();
@@ -30,6 +33,7 @@ namespace Espectros
 
         public bool IsHolding(HandSide side) => held[(int)side] != null;
         public bool IsHoldingAny => held[0] != null || held[1] != null || held[2] != null;
+        // Pelotas que se pueden coger ahora (en los muebles y las lanzadas que se han quedado en el suelo)
         public int OnFurniture { get { int n = 0; foreach (var p in pickups) if (p.active && p.heldBy < 0) n++; return n; } }
 
         void Awake() => Instance = this;
@@ -60,9 +64,10 @@ namespace Espectros
                 return;
             }
 
-            int active = 0;
-            foreach (var p in pickups) if (p.active) active++;
-            if (active < settings.pickupBallsAtOnce && Time.time >= nextSpawn) Spawn();
+            // Siempre hay pickupBallsAtOnce en los muebles: cuando se coge una, al rato aparece otra
+            int onFurniture = 0;
+            foreach (var p in pickups) if (p.active && !p.dropped && p.heldBy < 0) onFurniture++;
+            if (onFurniture < settings.pickupBallsAtOnce && Time.time >= nextSpawn) Spawn();
 
             bool hands = tracker != null && (tracker.IsTracked(HandSide.Left) || tracker.IsTracked(HandSide.Right));
             foreach (var p in pickups)
@@ -70,7 +75,9 @@ namespace Espectros
                 if (!p.active) continue;
                 if (p.heldBy < 0)
                 {
-                    p.t.position = p.restPos + Vector3.up * (Mathf.Sin(Time.time * 2.5f + p.restPos.x * 5f) * 0.01f);
+                    // Las de los muebles flotan un poco para que se vean; las del suelo se quedan quietas
+                    p.t.position = p.dropped ? p.restPos
+                        : p.restPos + Vector3.up * (Mathf.Sin(Time.time * 2.5f + p.restPos.x * 5f) * 0.01f);
                     TryPick(p, hands);
                 }
                 else Follow(p);
@@ -101,6 +108,9 @@ namespace Espectros
 
         void Grab(Pickup p, int who)
         {
+            // Si era de un mueble, empieza a contar para que salga otra
+            if (!p.dropped) nextSpawn = Mathf.Max(nextSpawn, Time.time + settings.pickupRespawnTime);
+            p.dropped = false;
             p.heldBy = who;
             held[who] = p;
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Click, p.t.position, 0.7f, 1.4f);
@@ -132,8 +142,28 @@ namespace Espectros
             position = p.t.position;
             held[who] = null;
             Hide(p);
-            nextSpawn = Mathf.Max(nextSpawn, Time.time + settings.pickupRespawnTime);
             return true;
+        }
+
+        // Una pelota lanzada se ha parado aquí: se queda para volver a cogerla
+        public void Drop(Vector3 position)
+        {
+            if (!Enabled) return;
+            // Límite de pelotas en el suelo: si hay demasiadas, desaparece la más antigua
+            int dropped = 0;
+            Pickup oldest = null;
+            foreach (var o in pickups)
+            {
+                if (!o.active || !o.dropped || o.heldBy >= 0) continue;
+                dropped++;
+                if (oldest == null || o.droppedAt < oldest.droppedAt) oldest = o;
+            }
+            if (dropped >= settings.pickupMaxDropped && oldest != null) Hide(oldest);
+
+            var p = GetFree();
+            p.dropped = true;
+            p.droppedAt = Time.time;
+            Place(p, position);
         }
 
         void Hide(Pickup p)
@@ -151,6 +181,14 @@ namespace Espectros
             nextSpawn = Time.time + 1f;
             if (!FindSpot(out Vector3 pos)) return;
 
+            var p = GetFree();
+            p.dropped = false;
+            Place(p, pos + Vector3.up * (ballSize * 0.5f));
+            Debug.Log($"[Espectros] Pelota colocada en {pos} ");
+        }
+
+        Pickup GetFree()
+        {
             Pickup p = pickups.Find(x => !x.active);
             if (p == null)
             {
@@ -164,8 +202,12 @@ namespace Espectros
                 p = new Pickup { t = go.transform };
                 pickups.Add(p);
             }
-            p.restPos = pos + Vector3.up * (ballSize * 0.5f);
-            Debug.Log($"[Espectros] Pelota colocada en {pos} ");
+            return p;
+        }
+
+        void Place(Pickup p, Vector3 center)
+        {
+            p.restPos = center;
             p.t.position = p.restPos;
             p.heldBy = -1;
             p.active = true;

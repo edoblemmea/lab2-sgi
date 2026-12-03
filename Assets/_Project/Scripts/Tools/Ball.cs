@@ -66,12 +66,12 @@ namespace Espectros
         void Update()
         {
             if (!Active) return;
-            if (Time.time >= despawnAt) { Despawn(); return; }
-            // Si se queda parada en el suelo más de 1,5 s, desaparece
+            if (Time.time >= despawnAt) { LeaveAsPickup(); return; }
+            // Si se queda casi parada (en el suelo o en un mueble), se queda ahí para volver a cogerla
             if (rb.linearVelocity.sqrMagnitude < 0.04f)
             {
                 if (slowSince < 0f) slowSince = Time.time;
-                else if (Time.time - slowSince > 1.5f) Despawn();
+                else if (Time.time - slowSince > 0.6f) LeaveAsPickup();
             }
             else slowSince = -1f;
         }
@@ -198,6 +198,16 @@ namespace Espectros
             }
             Debug.Log($"[Espectros] Pelota da a fantasma {ghost.Type?.displayName} ({(kills ? "eliminado" : "aturdido")}, {Bounces} rebotes)");
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.GhostHit, transform.position);
+            Despawn();
+        }
+
+        // Al pararse: en el modo de coger pelotas se deja en ese sitio una pelota para coger (si está dentro de la habitación)
+        void LeaveAsPickup()
+        {
+            Vector3 p = transform.position;
+            bool inside = !RoomBounds(out Bounds room) || room.Contains(p);
+            if (inside && BallPickups.Instance != null && GameSettings.Instance.throwMode == ThrowMode.Pickup)
+                BallPickups.Instance.Drop(p);
             Despawn();
         }
 
