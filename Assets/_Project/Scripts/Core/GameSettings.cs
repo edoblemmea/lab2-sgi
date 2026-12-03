@@ -188,6 +188,8 @@ namespace Espectros
         public float pickupDistance = 0.1f;
         [Tooltip("Modo Pickup: máximo de pelotas lanzadas que se quedan en el suelo para volver a cogerlas")]
         public int pickupMaxDropped = 8;
+        [Tooltip("Modo Pickup: segundos sin ver la mano que tiene la pelota antes de dejarla donde estaba")]
+        public float pickupLostHandTime = 2f;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
         public float systemPinchGrab = 0.75f;
         [Tooltip("Fuerza del pellizco por debajo de la cual se suelta (0-1)")]
@@ -225,6 +227,12 @@ namespace Espectros
         public int starBalls = 2;
         [Tooltip("Cada cuántas estrellas se gana un corazón")]
         public int starsPerHeart = 5;
+        [Tooltip("Estrellas azules (recargan la linterna) a la vez")]
+        public int batteryStarsAtOnce = 1;
+        [Tooltip("Segundos hasta que sale otra estrella azul")]
+        public float batteryStarRespawnTime = 12f;
+        [Tooltip("Segundos de batería que recarga una estrella azul")]
+        public float batteryStarRecharge = 30f;
 
         [Header("Sonar")]
         public float sonarCooldown = 3f;

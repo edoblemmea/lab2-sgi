@@ -232,19 +232,26 @@ namespace Espectros
 
         // Elige el mejor escondite libre: oculto, cerca de 'near' y que cumpla el filtro.
         // Si no hay ninguno oculto, devuelve un punto a la espalda de la jugadora.
-        public HidingSpot Reserve(object owner, Vector3 near, Func<HidingSpot, bool> filter = null)
+        // requireHidden: solo puntos que no se ven desde la cabeza. allowFallback: si no hay ninguno, uno a la espalda
+        // (si es false, devuelve null)
+        public HidingSpot Reserve(object owner, Vector3 near, Func<HidingSpot, bool> filter = null,
+                                  bool requireHidden = true, bool allowFallback = true)
         {
             HidingSpot best = null;
             float bestScore = float.MaxValue;
             foreach (var s in spots)
             {
-                if (s.Reserved || !s.hidden) continue;
+                if (s.Reserved || (requireHidden && !s.hidden)) continue;
                 if (filter != null && !filter(s)) continue;
                 float score = (s.position - near).magnitude + UnityEngine.Random.value * 1.5f;
                 if (score < bestScore) { bestScore = score; best = s; }
             }
 
-            if (best == null) best = MakeBehindPlayerSpot();
+            if (best == null)
+            {
+                if (!allowFallback) return null;
+                best = MakeBehindPlayerSpot();
+            }
             best.owner = owner;
             return best;
         }

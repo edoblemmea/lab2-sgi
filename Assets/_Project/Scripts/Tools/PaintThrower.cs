@@ -24,6 +24,10 @@ namespace Espectros
         };
 
         public event System.Action Thrown;
+
+        // La pintura solo se puede usar a partir de que aparece el primer fantasma invisible (o el jefe)
+        public static bool Unlocked { get; private set; }
+        public static void ResetUnlock() => Unlocked = false;
         public Color NextColor => palette.Length > 0 ? palette[colorIndex % palette.Length] : Color.magenta;
 
         readonly Queue<PaintBlob> pool = new Queue<PaintBlob>();
@@ -38,16 +42,27 @@ namespace Espectros
             settings = GameSettings.Instance;
             if (router == null) router = FindAnyObjectByType<HandGestureRouter>();
             if (router != null) router.Thrown += OnThrown;
+            if (GhostSpawner.Instance != null) GhostSpawner.Instance.GhostSpawned += OnGhostSpawned;
         }
 
         void OnDestroy()
         {
             if (router != null) router.Thrown -= OnThrown;
+            if (GhostSpawner.Instance != null) GhostSpawner.Instance.GhostSpawned -= OnGhostSpawned;
+        }
+
+        void OnGhostSpawned(GhostController g)
+        {
+            if (Unlocked || g == null || g.Type == null) return;
+            if (g.Type.weakness != GhostWeakness.PaintThenFlashlight && !g.Type.isBoss) return;
+            Unlocked = true;
+            Debug.Log("[Espectros] Pintura desbloqueada");
+            if (ScoreManager.Instance != null) ScoreManager.Instance.Announce("¡Pintura! Empuja las dos manos hacia delante");
         }
 
         void OnThrown(HandSide hand, ThrowKind kind, Vector3 origin, Vector3 velocity)
         {
-            if (kind != ThrowKind.Pinch) return;
+            if (kind != ThrowKind.Pinch || !Unlocked) return;
             float speed = Mathf.Clamp(velocity.magnitude * settings.paintThrowMultiplier, settings.paintMinSpeed, settings.paintMaxSpeed);
             // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma invisible (aunque no se vea)
             System.Func<GhostController, bool> target = g => g.Type != null && g.Weakness == GhostWeakness.PaintThenFlashlight;

@@ -23,6 +23,7 @@ namespace Espectros
             public Vector3 restPos;
             public bool dropped;     // pelota lanzada que se ha quedado parada (no cuenta para las de los muebles)
             public float droppedAt;
+            public float lostSince = -1f; // desde cuándo no se ve la mano que la tiene
         }
 
         readonly List<Pickup> pickups = new List<Pickup>();
@@ -46,7 +47,7 @@ namespace Espectros
 
         bool Enabled => settings != null && settings.throwMode == ThrowMode.Pickup;
         bool warnedMode;
-        float nextNoSpotLog;
+        float nextNoSpotLog, nextStatusLog;
 
         void Update()
         {
@@ -68,6 +69,16 @@ namespace Espectros
             int onFurniture = 0;
             foreach (var p in pickups) if (p.active && !p.dropped && p.heldBy < 0) onFurniture++;
             if (onFurniture < settings.pickupBallsAtOnce && Time.time >= nextSpawn) Spawn();
+
+            // Estado en el log cada 15 s (para depurar con adb logcat)
+            if (Time.time >= nextStatusLog)
+            {
+                nextStatusLog = Time.time + 15f;
+                int dropped = 0;
+                foreach (var p in pickups) if (p.active && p.dropped && p.heldBy < 0) dropped++;
+                Debug.Log($"[Espectros] Pelotas: {onFurniture} en muebles, {dropped} en el suelo, " +
+                          $"mano izq {(held[0] != null ? "sí" : "no")}, der {(held[1] != null ? "sí" : "no")}");
+            }
 
             bool hands = tracker != null && (tracker.IsTracked(HandSide.Left) || tracker.IsTracked(HandSide.Right));
             foreach (var p in pickups)
@@ -111,6 +122,7 @@ namespace Espectros
             // Si era de un mueble, empieza a contar para que salga otra
             if (!p.dropped) nextSpawn = Mathf.Max(nextSpawn, Time.time + settings.pickupRespawnTime);
             p.dropped = false;
+            p.lostSince = -1f;
             p.heldBy = who;
             held[who] = p;
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Click, p.t.position, 0.7f, 1.4f);
@@ -127,7 +139,20 @@ namespace Espectros
             }
             var side = (HandSide)p.heldBy;
             if (tracker != null && tracker.IsTracked(side))
+            {
                 p.t.position = tracker.PalmPose(side).position + tracker.PalmNormal(side) * 0.045f;
+                p.lostSince = -1f;
+                return;
+            }
+            // Si el casco pierde la mano mucho rato, la pelota se queda donde estaba (si no, esa mano no podría coger otra)
+            if (p.lostSince < 0f) p.lostSince = Time.time;
+            else if (Time.time - p.lostSince > settings.pickupLostHandTime)
+            {
+                Vector3 pos = p.t.position;
+                Debug.Log($"[Espectros] Mano {side} perdida con la pelota: se queda en {pos}");
+                Hide(p);
+                Drop(pos);
+            }
         }
 
         // El lanzador se queda con la pelota de esa mano (o de la cámara en el editor). Devuelve dónde estaba.
@@ -216,15 +241,19 @@ namespace Espectros
 
         bool FindSpot(out Vector3 pos)
         {
-            // Muebles con superficie a una altura cómoda (mesas, estanterías bajas, sofás...)
+            // Muebles con superficie a una altura cómoda (mesas, estanterías bajas, sofás...), medida desde el suelo
+            float floor = FloorY();
             var candidates = new List<FurnitureInfo>();
             foreach (var f in FurnitureInfo.All)
-                if (f != null && f.kind != FurnitureKind.Screen && f.kind != FurnitureKind.Chair && f.Top > 0.3f && f.Top < 1.4f)
+                if (f != null && f.kind != FurnitureKind.Screen && f.kind != FurnitureKind.Chair
+                    && f.Top - floor > 0.3f && f.Top - floor < 1.5f)
                     candidates.Add(f);
 
-            for (int attempt = 0; attempt < 16; attempt++)
+            for (int attempt = 0; attempt < 20; attempt++)
             {
-                if (candidates.Count > 0 && attempt < 12)
+                // Los primeros intentos solo valen sitios que se ven desde la cabeza
+                bool needVisible = attempt < 10;
+                if (candidates.Count > 0 && attempt < 14)
                 {
                     var f = candidates[Random.Range(0, candidates.Count)];
                     // Un punto al azar dentro de la caja del mueble (en horizontal), con margen
@@ -239,19 +268,25 @@ namespace Espectros
                     foreach (var hit in hits)
                     {
                         if (hit.normal.y < 0.8f) continue;
-                        if (hit.point.y - FloorY() < 0.3f) break; // ya es el suelo: el mueble no tiene superficie aquí
+                        float height = hit.point.y - floor;
+                        if (height > 1.5f) continue;   // algo que está por encima (balda, lámpara...): seguir bajando
+                        if (height < 0.3f) break;      // ya es el suelo: el mueble no tiene superficie aquí
                         if (TooClose(hit.point) || !InsideRoom(hit.point)) break;
+                        if (needVisible && !Visible(hit.point)) break; // dentro de una estantería, detrás de algo...
                         pos = hit.point;
                         return true;
                     }
                 }
                 else
                 {
-                    // Sin muebles: en el suelo, cerca de la jugadora
-                    float a = Random.value * Mathf.PI * 2f;
-                    Vector3 from = PlayerHead.Position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(0.6f, 1.5f);
+                    // Sin muebles (o sin sitio en ellos): en el suelo, delante de la jugadora para que la vea
+                    Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up);
+                    if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                    Vector3 dir = Quaternion.Euler(0f, Random.Range(-60f, 60f), 0f) * fwd.normalized;
+                    Vector3 from = PlayerHead.Position + dir * Random.Range(0.6f, 1.5f);
                     if (Physics.Raycast(from, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
-                        && hit.normal.y > 0.8f && !TooClose(hit.point) && InsideRoom(hit.point))
+                        && hit.normal.y > 0.8f && !TooClose(hit.point) && InsideRoom(hit.point)
+                        && (attempt >= 18 || Visible(hit.point)))
                     {
                         pos = hit.point;
                         return true;
@@ -267,12 +302,26 @@ namespace Espectros
             return false;
         }
 
-        float floorY = float.NaN;
+        // Altura del suelo debajo de la cabeza (se vuelve a medir cada pocos segundos, por si al principio no había mesh)
+        float floorY = float.NaN, nextFloorCheck;
         float FloorY()
         {
-            if (float.IsNaN(floorY) && Physics.Raycast(PlayerHead.Position, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore))
+            if ((float.IsNaN(floorY) || Time.time >= nextFloorCheck)
+                && Physics.Raycast(PlayerHead.Position, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
+                && hit.normal.y > 0.8f)
+            {
                 floorY = hit.point.y;
+                nextFloorCheck = Time.time + 5f;
+            }
             return float.IsNaN(floorY) ? PlayerHead.Position.y - 1.5f : floorY;
+        }
+
+        // Se ve desde la cabeza (nada de la habitación ni de los muebles en medio)
+        static bool Visible(Vector3 surfacePoint)
+        {
+            Vector3 target = surfacePoint + Vector3.up * 0.06f;
+            // Solo la mesh: la caja del mueble suele ser más alta que su superficie real y taparía la pelota
+            return !Physics.Linecast(PlayerHead.Position, target, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore);
         }
 
         // Dentro de la caja de la habitación (si aún no hay mesh, vale cualquier sitio)

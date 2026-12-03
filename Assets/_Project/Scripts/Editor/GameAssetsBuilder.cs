@@ -28,10 +28,18 @@ namespace Espectros.EditorTools
             public List<RoundConfig> rounds = new List<RoundConfig>();
         }
 
-        const string InvisibleHint = "¡Fantasma invisible! Escucha de dónde viene su lamento, elige «Lanzar: Pintura» " +
-                                     "en el menú de muñeca, lánzasela y después ilumínalo con la linterna";
-        const string MischiefHint = "¡Fantasma travieso! La luz solo lo espanta: coge una pelota de una mesa, " +
-                                    "míralo y haz el gesto de lanzar. Si rebota antes, ¡carambola!";
+        // Avisos de la primera aparición: «TÍTULO|frase corta» (TutorialManager les da el mismo formato que al tutorial)
+        const string WhiteHint = "FANTASMA BLANCO|Ilumínalo con la linterna";
+        const string MischiefHint = "FANTASMA TRAVIESO|La luz no le basta: lánzale una pelota";
+        const string InvisibleHint = "FANTASMA INVISIBLE|Empuja las dos manos para pintarlo y luego ilumínalo";
+        const string BossHint = "¡EL JEFE!|Cambia de color: usa la herramienta de cada fantasma";
+
+        static void SetHint(GhostType t, string hint)
+        {
+            if (t == null || t.hint == hint) return;
+            t.hint = hint;
+            EditorUtility.SetDirty(t);
+        }
 
         public static Assets EnsureAll()
         {
@@ -89,11 +97,6 @@ namespace Espectros.EditorTools
                          "Si rebota antes en la habitación, ¡carambola!";
             });
 
-            if (string.IsNullOrEmpty(a.whiteGhost.hint))
-            {
-                a.whiteGhost.hint = "Fantasma blanco: ilumínalo con la linterna (palma derecha hacia delante)";
-                EditorUtility.SetDirty(a.whiteGhost);
-            }
 
             a.invisibleGhost = EnsureAsset<GhostType>($"{Ghosts}/GT_Invisible.asset", t =>
             {
@@ -105,8 +108,9 @@ namespace Espectros.EditorTools
                 t.size = 0.45f;
                 t.hint = InvisibleHint;
             });
-            if (a.invisibleGhost.hint != InvisibleHint) { a.invisibleGhost.hint = InvisibleHint; EditorUtility.SetDirty(a.invisibleGhost); }
-            if (a.mischiefGhost.hint != MischiefHint) { a.mischiefGhost.hint = MischiefHint; EditorUtility.SetDirty(a.mischiefGhost); }
+            SetHint(a.whiteGhost, WhiteHint);
+            SetHint(a.mischiefGhost, MischiefHint);
+            SetHint(a.invisibleGhost, InvisibleHint);
 
             // Travieso más pícaro (también en el asset ya creado, si tiene los valores por defecto)
             var m = a.mischiefGhost;
@@ -137,9 +141,9 @@ namespace Espectros.EditorTools
                 t.bossSegmentHealth = 3f;
                 t.hideTimeMultiplier = 0.4f;
                 t.approachSpeedMultiplier = 1.2f;
-                t.hint = "¡EL JEFE! Cambia de tipo cada 10 s: usa la herramienta del fantasma que es en ese momento. " +
-                         "Cada vez que lo dañas se divide en fantasmas pequeños.";
+                t.hint = BossHint;
             });
+            SetHint(a.bossGhost, BossHint);
 
             a.ghostPrefab = EnsureGhostPrefab();
             UpdateGhostPrefab(a.ghostPrefab, a.ghostTint, a.ghostPaint);
@@ -167,7 +171,7 @@ namespace Espectros.EditorTools
 
             // Fase 3: fantasmas traviesos a partir de la ronda 2 y estrellas en todas (también en rondas ya creadas)
             int[] mischief = { 0, 1, 2, 3, 3 };
-            int[] invisible = { 0, 0, 0, 2, 2 }; // extra: fantasma invisible en las rondas 4 y 5
+            int[] invisible = { 0, 0, 1, 2, 2 }; // fantasma invisible desde la ronda 3 (la 4 luego se quita)
             for (int i = 0; i < a.rounds.Count; i++)
             {
                 var r = a.rounds[i];
@@ -198,8 +202,8 @@ namespace Espectros.EditorTools
                     r.spawnInterval = calmIntervals[i];
                     changed = true;
                 }
-                // Ronda 4: los invisibles salen cuando ya no queda ningún otro
-                if (i == 3)
+                // Rondas 3 y 4: los invisibles salen cuando ya no queda ningún otro
+                if (i == 2 || i == 3)
                 {
                     var inv = r.ghosts.Find(e => e.type == a.invisibleGhost);
                     if (inv != null && !inv.spawnAfterOthers) { inv.spawnAfterOthers = true; changed = true; }

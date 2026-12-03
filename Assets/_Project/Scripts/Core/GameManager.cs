@@ -66,6 +66,7 @@ namespace Espectros
         public void StartGame()
         {
             StarWallet.Reset();
+            PaintThrower.ResetUnlock();
             if (health != null) health.ResetHearts();
             if (ScoreManager.Instance != null) ScoreManager.Instance.ResetScore();
             if (BallThrower.Instance != null) BallThrower.Instance.ResetBalls();

@@ -17,7 +17,9 @@ namespace Espectros
 
         class Step
         {
+            public string title;
             public string text;
+            public string editorKey;        // tecla en el editor (en el casco no se muestra)
             public Func<bool> autoComplete; // condición que se comprueba cada frame (opcional)
         }
 
@@ -40,10 +42,9 @@ namespace Espectros
             if (tutorialText != null && current < 0) tutorialText.text = "";
 
             if (BallThrower.Instance != null) BallThrower.Instance.Thrown += () => CompleteIf(1);
-            if (PaintThrower.Instance != null) PaintThrower.Instance.Thrown += () => CompleteIf(2);
-            if (Sonar.Instance != null) Sonar.Instance.Fired += () => CompleteIf(3);
+            if (Sonar.Instance != null) Sonar.Instance.Fired += () => CompleteIf(2);
             var menu = FindAnyObjectByType<WristMenu>();
-            if (menu != null) menu.Opened += () => CompleteIf(4);
+            if (menu != null) menu.Opened += () => CompleteIf(3);
             if (GhostSpawner.Instance != null) GhostSpawner.Instance.GhostSpawned += OnGhostSpawned;
         }
 
@@ -51,15 +52,15 @@ namespace Espectros
         {
             onFinished = finished;
             steps.Clear();
+            // La pintura no está aquí: se explica cuando aparece el primer fantasma invisible
             steps.Add(new Step
             {
-                text = "LINTERNA\nAbre la mano derecha con la palma hacia delante\n<size=70%>(en el editor: mantén F)</size>",
+                title = "LINTERNA", text = "Abre la mano derecha con la palma hacia delante", editorKey = "mantén F",
                 autoComplete = () => flashlightOnTime > 1f,
             });
-            steps.Add(new Step { text = "PELOTA\nCoge una pelota de una mesa tocándola, mira al objetivo (+) y haz el gesto de lanzar\n<size=70%>(en el editor: acércate a una y pulsa B)</size>" });
-            steps.Add(new Step { text = "PINTURA\nEmpuja las dos manos hacia delante a la vez\n<size=70%>(en el editor: V)</size>" });
-            steps.Add(new Step { text = "SONAR\nDa una palmada para ver a los fantasmas a través de los muebles\n<size=70%>(en el editor: C)</size>" });
-            steps.Add(new Step { text = "MENÚ\nGira la mano izquierda y mírate la muñeca\n<size=70%>(en el editor: M)</size>" });
+            steps.Add(new Step { title = "PELOTA", text = "Coge una pelota de un mueble, mira al + y lánzala", editorKey = "acércate a una y pulsa B" });
+            steps.Add(new Step { title = "SONAR", text = "Da una palmada para ver a los fantasmas tras los muebles", editorKey = "C" });
+            steps.Add(new Step { title = "MENÚ", text = "Gira la mano izquierda y mírate la muñeca", editorKey = "M" });
             current = -1;
             NextStep();
         }
@@ -79,12 +80,13 @@ namespace Espectros
             {
                 Done = true;
                 current = -1;
-                Show("¡Preparada! Elimina a todos los fantasmas", 3f);
+                Show(Format("¡PREPARADA!", "Elimina a todos los fantasmas"), 3f);
                 Debug.Log("[Espectros] Tutorial terminado");
                 onFinished?.Invoke();
                 return;
             }
-            Show($"<size=60%>Tutorial {current + 1}/{steps.Count}</size>\n{steps[current].text}", float.MaxValue);
+            var st = steps[current];
+            Show(Format(st.title, st.text, st.editorKey, $"{current + 1}/{steps.Count}"), float.MaxValue);
         }
 
         void Update()
@@ -107,7 +109,21 @@ namespace Espectros
         {
             if (g.Type == null || string.IsNullOrEmpty(g.Type.hint) || !hintedTypes.Add(g.Type)) return;
             if (current >= 0) return; // no tapar el tutorial
-            Show(g.Type.hint, 5f);
+            // Los avisos van como «TÍTULO|frase»
+            string hint = g.Type.hint;
+            int bar = hint.IndexOf('|');
+            Show(bar > 0 ? Format(hint.Substring(0, bar), hint.Substring(bar + 1)) : hint, 6f);
+        }
+
+        // Mismo formato para todas las instrucciones: título en una línea y una frase corta debajo
+        public static string Format(string title, string text, string editorKey = null, string counter = null)
+        {
+            string head = counter != null ? $"<size=125%>{title}</size>  <size=70%>{counter}</size>" : $"<size=125%>{title}</size>";
+            string body = text;
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(editorKey)) body += $"\n<size=65%>(editor: {editorKey})</size>";
+#endif
+            return head + "\n" + body;
         }
 
         void Show(string text, float seconds)

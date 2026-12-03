@@ -151,7 +151,7 @@ namespace Espectros
 
         void UpdateTwoHandPaint(GameSettings s)
         {
-            if (s.throwMode != ThrowMode.Pickup || Time.time < nextTwoHandPaint) return;
+            if (s.throwMode != ThrowMode.Pickup || !PaintThrower.Unlocked || Time.time < nextTwoHandPaint) return;
             if (!tracker.IsTracked(HandSide.Left) || !tracker.IsTracked(HandSide.Right)) return;
             if (HoldsPickup(0) || HoldsPickup(1) || WristMenu.IsOpen) return; // con una pelota en la mano, se lanza la pelota
 
