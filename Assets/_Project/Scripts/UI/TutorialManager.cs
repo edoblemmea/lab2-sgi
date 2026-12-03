@@ -40,9 +40,10 @@ namespace Espectros
             if (tutorialText != null && current < 0) tutorialText.text = "";
 
             if (BallThrower.Instance != null) BallThrower.Instance.Thrown += () => CompleteIf(1);
-            if (Sonar.Instance != null) Sonar.Instance.Fired += () => CompleteIf(2);
+            if (PaintThrower.Instance != null) PaintThrower.Instance.Thrown += () => CompleteIf(2);
+            if (Sonar.Instance != null) Sonar.Instance.Fired += () => CompleteIf(3);
             var menu = FindAnyObjectByType<WristMenu>();
-            if (menu != null) menu.Opened += () => CompleteIf(3);
+            if (menu != null) menu.Opened += () => CompleteIf(4);
             if (GhostSpawner.Instance != null) GhostSpawner.Instance.GhostSpawned += OnGhostSpawned;
         }
 
@@ -56,6 +57,7 @@ namespace Espectros
                 autoComplete = () => flashlightOnTime > 1f,
             });
             steps.Add(new Step { text = "PELOTA\nCoge una pelota de una mesa tocándola, mira al objetivo (+) y haz el gesto de lanzar\n<size=70%>(en el editor: acércate a una y pulsa B)</size>" });
+            steps.Add(new Step { text = "PINTURA\nEmpuja las dos manos hacia delante a la vez\n<size=70%>(en el editor: V)</size>" });
             steps.Add(new Step { text = "SONAR\nDa una palmada para ver a los fantasmas a través de los muebles\n<size=70%>(en el editor: C)</size>" });
             steps.Add(new Step { text = "MENÚ\nGira la mano izquierda y mírate la muñeca\n<size=70%>(en el editor: M)</size>" });
             current = -1;

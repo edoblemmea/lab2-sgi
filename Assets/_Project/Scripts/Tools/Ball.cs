@@ -103,6 +103,7 @@ namespace Espectros
             if (!Active) return;
             Vector3 pos = rb.position;
             if (LastPath.Count < 200) LastPath.Add(pos);
+            if (GameSettings.Instance.ballKeepInRoom && KeepInRoom(ref pos)) { lastPos = pos; return; }
             Vector3 d = pos - lastPos;
             float dist = d.magnitude;
             if (dist > 0.0001f && Physics.SphereCast(lastPos, radius * 1.5f, d / dist, out var hit, dist,
@@ -112,6 +113,65 @@ namespace Espectros
                 if (ghost != null) HitGhost(ghost);
             }
             lastPos = pos;
+        }
+
+        // ---------- Que no se salga de la habitación ----------
+        // La mesh del escaneo tiene huecos (ventanas, zonas sin escanear) y a veces la física deja pasar la pelota.
+        // 1) Si en este paso ha cruzado la mesh o un mueble sin rebotar, se devuelve al punto de choque y rebota.
+        // 2) Si aun así está fuera de la caja que envuelve la habitación, rebota en el borde de esa caja.
+        bool KeepInRoom(ref Vector3 pos)
+        {
+            Vector3 v = rb.linearVelocity;
+            Vector3 d = pos - lastPos;
+            float dist = d.magnitude;
+            float bounce = GameSettings.Instance.ballBounciness;
+            if (dist > 0.0001f && Physics.Raycast(lastPos, d / dist, out var hit, dist + radius,
+                    Layers.SceneMeshMask | (1 << Layers.Furniture), QueryTriggerInteraction.Ignore)
+                && Vector3.Dot(v, hit.normal) < 0f && hit.distance < dist)
+            {
+                pos = hit.point + hit.normal * (radius + 0.005f);
+                rb.position = pos;
+                transform.position = pos;
+                rb.linearVelocity = Vector3.Reflect(v, hit.normal) * bounce;
+                Bounces++;
+                return true;
+            }
+
+            if (!RoomBounds(out Bounds room)) return false;
+            if (room.Contains(pos)) return false;
+            Vector3 c = room.ClosestPoint(pos);
+            Vector3 n = (c - pos).normalized;
+            pos = c + n * radius;
+            rb.position = pos;
+            transform.position = pos;
+            rb.linearVelocity = Vector3.Reflect(v, n) * bounce;
+            Bounces++;
+            return true;
+        }
+
+        // Caja que envuelve toda la mesh de la habitación (se recalcula cada pocos segundos por si llega más mesh)
+        static Bounds roomBounds;
+        static bool hasRoom;
+        static float nextRoomUpdate;
+
+        public static bool RoomBounds(out Bounds b)
+        {
+            if (Time.time >= nextRoomUpdate)
+            {
+                nextRoomUpdate = Time.time + 3f;
+                hasRoom = false;
+                foreach (var mc in Object.FindObjectsByType<MeshCollider>())
+                {
+                    if (mc.gameObject.layer != Layers.SceneMesh || !mc.enabled) continue;
+                    if (!hasRoom) { roomBounds = mc.bounds; hasRoom = true; }
+                    else roomBounds.Encapsulate(mc.bounds);
+                }
+                // En horizontal, un poco más pequeña que la mesh (rebota antes de llegar a los huecos de las paredes);
+                // en vertical, un poco más grande, para que la pelota apoyada en el suelo no cuente como fuera
+                if (hasRoom) roomBounds.Expand(new Vector3(-0.05f, 0.1f, -0.05f));
+            }
+            b = roomBounds;
+            return hasRoom && b.size.x > 0.5f && b.size.z > 0.5f;
         }
 
         // Los fantasmas tienen un collider trigger en la capa Ghost

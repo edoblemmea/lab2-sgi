@@ -78,13 +78,19 @@ namespace Espectros
             float speed = Mathf.Clamp(velocity.magnitude * settings.ballThrowMultiplier, settings.ballMinSpeed, settings.ballMaxSpeed);
             // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma travieso
             System.Func<GhostController, bool> target = g => g.Type != null && g.Weakness == GhostWeakness.Ball && g.IsSeenByPlayer();
-            Vector3 dir = settings.throwMode == ThrowMode.Motion
+            Vector3 dir = settings.UsesCrosshair
                 ? AimAssist.GazeDirection(origin, target)          // hacia la mira
                 : AimAssist.ThrowDirection(origin, velocity, target);
             if (settings.throwMode == ThrowMode.Pickup)
             {
-                // Lanza la pelota cogida de la mesa (no gasta pelotas del contador)
-                if (BallPickups.Instance == null || !BallPickups.Instance.TryConsume(hand, out Vector3 held)) return;
+                // Lanza la pelota cogida de la mesa (no gasta pelotas del contador).
+                // Se comprueba antes de quitársela de la mano: si no se puede lanzar ahora, la sigue teniendo
+                if (!CanThrowNow()) { Debug.Log($"[Espectros] Pelota no lanzada: estado {GameManager.Instance?.State}"); return; }
+                if (BallPickups.Instance == null || !BallPickups.Instance.TryConsume(hand, out Vector3 held))
+                {
+                    Debug.Log($"[Espectros] Lanzamiento sin pelota en la mano ({hand})");
+                    return;
+                }
                 ThrowDebug?.Invoke(held, velocity.normalized, dir, speed);
                 Throw(held + dir * 0.03f, dir * speed, false);
                 return;
@@ -131,8 +137,7 @@ namespace Espectros
         {
             if (ballPrefab == null) { Debug.LogError("[Espectros] BallThrower: falta el prefab de la pelota"); return false; }
             if (useInventory && Balls <= 0) return false;
-            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying
-                && GameManager.Instance.State != GameState.Tutorial) return false;
+            if (!CanThrowNow()) return false;
 
             if (useInventory) Balls--;
             var ball = pool.Count > 0 ? pool.Dequeue() : CreateBall();
@@ -142,6 +147,15 @@ namespace Espectros
             Thrown?.Invoke();
             Changed?.Invoke();
             return true;
+        }
+
+        // Se puede lanzar durante el tutorial y toda la partida (también en el aviso de «Ronda N» y entre rondas);
+        // solo no antes de tener la escena ni con la partida terminada
+        public static bool CanThrowNow()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return true;
+            return gm.State != GameState.WaitingScene && gm.State != GameState.GameOver && gm.State != GameState.Victory;
         }
 
         Ball CreateBall()

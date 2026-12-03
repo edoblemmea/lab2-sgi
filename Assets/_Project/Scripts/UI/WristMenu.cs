@@ -61,14 +61,19 @@ namespace Espectros
         void OnRestart() { if (GameManager.Instance != null) GameManager.Instance.RestartRound(); }
         void OnDifficulty() => settings.CycleDifficulty();
         void OnDebug() => settings.ToggleDebugMode();
-        void OnAmmo() => settings.ToggleAmmo();
+        // El antiguo botón «Lanzar: Pelota/Pintura» (la pintura ahora va con las dos manos) borra los charcos y manchas
+        void OnAmmo()
+        {
+            if (SurfaceLiquid.Instance != null) SurfaceLiquid.Instance.ClearAll();
+            Debug.Log("[Espectros] Menú: manchas borradas");
+        }
 
         void RefreshLabels()
         {
             string[] names = { "Fácil", "Normal", "Difícil" };
             if (difficultyLabel != null) difficultyLabel.text = "Dificultad: " + names[(int)settings.difficulty];
             if (debugLabel != null) debugLabel.text = "Depuración: " + (settings.debugMode ? "ON" : "OFF");
-            if (ammoLabel != null) ammoLabel.text = "Lanzar: " + (settings.throwAmmo == ThrowAmmo.Ball ? "Pelota" : "Pintura");
+            if (ammoLabel != null) ammoLabel.text = "Borrar manchas";
         }
 
         void Update()
@@ -119,8 +124,9 @@ namespace Espectros
             bool facing = Vector3.Dot(palmNormal, toHead) > (open ? settings.wristMenuOpenDot - 0.15f : settings.wristMenuOpenDot);
             bool still = tracker.PalmVelocity(HandSide.Left).magnitude < settings.wristMenuMaxHandSpeed || open;
             // Solo con la mano abierta y sin nada agarrado: al cerrar la mano para coger la pelota no se abre (y se cierra)
-            bool handOpen = router == null
-                || (!router.IsHolding(HandSide.Left) && router.GripDistance(HandSide.Left) > settings.fistOpenDistance);
+            bool holdingBall = BallPickups.Instance != null && BallPickups.Instance.IsHolding(HandSide.Left);
+            bool handOpen = !holdingBall && (router == null
+                || (!router.IsHolding(HandSide.Left) && router.GripDistance(HandSide.Left) > settings.fistOpenDistance));
             return facing && still && handOpen;
         }
 

@@ -128,8 +128,14 @@ namespace Espectros
         public float ballLifetime = 8f;
         [Tooltip("Cada cuántos segundos se recarga una pelota (hasta tener Balls At Start; con estrellas se puede pasar)")]
         public float ballRechargeTime = 4f;
+        [Tooltip("Mantener las pelotas dentro de la habitación: si atraviesan la mesh (huecos del escaneo) rebotan en el borde")]
+        public bool ballKeepInRoom = true;
 
         [Header("Pintura (revela al fantasma invisible)")]
+        [Tooltip("Pintura con las dos manos: velocidad mínima (m/s) de las dos palmas empujando hacia delante a la vez")]
+        public float paintTwoHandSpeed = 1.2f;
+        [Tooltip("Pintura con las dos manos: tiempo mínimo entre dos lanzamientos (s)")]
+        public float paintTwoHandCooldown = 0.8f;
         public float paintThrowMultiplier = 1.4f;
         public float paintMinSpeed = 3f;
         public float paintMaxSpeed = 8f;
@@ -175,9 +181,9 @@ namespace Espectros
         [Tooltip("Mostrar la mira en el centro de la vista")]
         public bool showCrosshair = true;
         [Tooltip("Modo Pickup: pelotas a la vez encima de los muebles")]
-        public int pickupBallsAtOnce = 3;
+        public int pickupBallsAtOnce = 6;
         [Tooltip("Modo Pickup: segundos hasta que aparece otra pelota tras lanzar una")]
-        public float pickupRespawnTime = 3f;
+        public float pickupRespawnTime = 1.5f;
         [Tooltip("Modo Pickup: distancia de la mano para coger la pelota (m)")]
         public float pickupDistance = 0.1f;
         [Tooltip("Fuerza del pellizco del sistema para agarrar (0-1)")]
@@ -243,7 +249,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 9;
+        const int CurrentVersion = 10;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -312,6 +318,14 @@ namespace Espectros
                 // Coger la pelota de una mesa y lanzarla
                 throwMode = ThrowMode.Pickup;
             }
+            if (settingsVersion < 10)
+            {
+                // Más pelotas en los muebles; la pintura se lanza con las dos manos (ya no se elige en el menú)
+                pickupBallsAtOnce = 6;
+                pickupRespawnTime = 1.5f;
+                throwAmmo = ThrowAmmo.Ball;
+                ballKeepInRoom = true;
+            }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
         }
@@ -329,6 +343,8 @@ namespace Espectros
         public void CycleDifficulty() => SetDifficulty((Difficulty)(((int)difficulty + 1) % 3));
         public void SetDebugMode(bool on) { debugMode = on; NotifyChanged(); }
         public void ToggleDebugMode() => SetDebugMode(!debugMode);
+        // La pelota y la pintura van hacia la mira del centro de la vista
+        public bool UsesCrosshair => throwMode == ThrowMode.Motion || throwMode == ThrowMode.Pickup;
         public void ToggleAmmo()
         {
             throwAmmo = throwAmmo == ThrowAmmo.Ball ? ThrowAmmo.Paint : ThrowAmmo.Ball;

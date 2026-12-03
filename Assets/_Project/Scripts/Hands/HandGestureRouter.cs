@@ -134,12 +134,40 @@ namespace Espectros
         bool UsingSystemPinch => GameSettings.Instance.throwMode == ThrowMode.SystemPinch;
         bool UsingMotion => GameSettings.Instance.throwMode == ThrowMode.Motion || GameSettings.Instance.throwMode == ThrowMode.Pickup;
 
-        // En modo Pickup solo lanza la mano que tiene una pelota cogida (la pintura, como en Motion)
+        // En modo Pickup una mano solo lanza si tiene una pelota cogida (la pintura va con las dos manos)
         bool CanMotionThrow(int h)
         {
-            var s = GameSettings.Instance;
-            if (s.throwMode != ThrowMode.Pickup || s.throwAmmo == ThrowAmmo.Paint) return true;
-            return BallPickups.Instance != null && BallPickups.Instance.IsHolding((HandSide)h);
+            if (GameSettings.Instance.throwMode != ThrowMode.Pickup) return true;
+            return HoldsPickup(h);
+        }
+
+        static bool HoldsPickup(int h) => BallPickups.Instance != null && BallPickups.Instance.IsHolding((HandSide)h);
+
+        // Qué lanza una mano sola: en Pickup siempre la pelota; en los otros modos, lo elegido en el menú
+        static ThrowKind SingleHandKind => GameSettings.Instance.throwMode == ThrowMode.Pickup ? ThrowKind.Fist : AmmoKind;
+
+        // ---- Pintura con las dos manos: las dos palmas empujan hacia delante a la vez ----
+        float nextTwoHandPaint;
+
+        void UpdateTwoHandPaint(GameSettings s)
+        {
+            if (s.throwMode != ThrowMode.Pickup || Time.time < nextTwoHandPaint) return;
+            if (!tracker.IsTracked(HandSide.Left) || !tracker.IsTracked(HandSide.Right)) return;
+            if (HoldsPickup(0) || HoldsPickup(1) || WristMenu.IsOpen) return; // con una pelota en la mano, se lanza la pelota
+
+            Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up).normalized;
+            Vector3 vl = PeakVelocity(0, 0.15f);
+            Vector3 vr = PeakVelocity(1, 0.15f);
+            bool Push(Vector3 v) => v.magnitude >= s.paintTwoHandSpeed && Vector3.Dot(v.normalized, fwd) >= s.motionForwardDot;
+            if (!Push(vl) || !Push(vr)) return;
+            // Las dos manos juntas delante (no un brazo cada uno por su lado)
+            Vector3 pl = tracker.PalmPose(HandSide.Left).position, pr = tracker.PalmPose(HandSide.Right).position;
+            if ((pl - pr).magnitude > 0.6f) return;
+
+            nextTwoHandPaint = Time.time + s.paintTwoHandCooldown;
+            motionArmed[0] = motionArmed[1] = false;
+            Thrown?.Invoke(HandSide.Right, ThrowKind.Pinch, (pl + pr) * 0.5f, (vl + vr) * 0.5f);
+            Show($"Pintura con las dos manos {(vl.magnitude + vr.magnitude) * 0.5f:0.0} m/s");
         }
 
         // Modo Motion: se arma al superar la velocidad hacia delante y se lanza en el pico (cuando empieza a frenar)
@@ -152,10 +180,12 @@ namespace Espectros
         void UpdateMotionThrow(int h, GameSettings s)
         {
             var side = (HandSide)h;
+            // Con una pelota cogida siempre se puede lanzar; si no, la linterna (derecha) y el menú (izquierda) mandan
+            bool holdsBall = HoldsPickup(h);
             bool allowed = Time.time >= nextMotionThrow[h]
                 && CanMotionThrow(h)
-                && !(h == 1 && FlashlightActive)      // la derecha no lanza con la linterna encendida
-                && !(h == 0 && WristMenu.IsOpen);     // la izquierda no lanza con el menú abierto
+                && (holdsBall || !(h == 1 && FlashlightActive))  // la derecha no lanza con la linterna encendida
+                && (holdsBall || !(h == 0 && WristMenu.IsOpen)); // la izquierda no lanza con el menú abierto
             Vector3 v = tracker.PalmVelocity(side);
             float speed = v.magnitude;
             Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up).normalized;
@@ -178,7 +208,7 @@ namespace Espectros
                 // Pasado el pico: lanza (la dirección final la decide el lanzador: hacia la mira)
                 motionArmed[h] = false;
                 nextMotionThrow[h] = Time.time + s.motionThrowCooldown;
-                var kind = AmmoKind;
+                var kind = SingleHandKind;
                 Thrown?.Invoke(side, kind, tracker.PalmPose(side).position, motionPeakVel[h]);
                 Show($"Lanzamiento {kind} {side} {motionPeak[h]:0.0} m/s");
             }
@@ -304,6 +334,7 @@ namespace Espectros
                 Show($"Lanzamiento {holdKind[h]} {side} {v.magnitude:0.0} m/s");
             }
 
+            UpdateTwoHandPaint(s);
             DetectClap();
         }
 

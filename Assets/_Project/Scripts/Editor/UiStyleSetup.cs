@@ -146,6 +146,11 @@ namespace Espectros.EditorTools
                 switch (t.gameObject.name)
                 {
                     case "StatusText":
+                        Apply(t, body, hudMat, EctoWhite);
+                        t.fontStyle = FontStyles.Normal;
+                        Fit(t, 0.23f, new Vector2(1.3f, 0.12f), 0.12f, 0.26f);
+                        changed++;
+                        break;
                     case "GestureDebugText":
                         Apply(t, body, hudMat, EctoWhite);
                         t.fontStyle = FontStyles.Normal;
@@ -155,13 +160,14 @@ namespace Espectros.EditorTools
                         Apply(t, title, titleMat, Ecto);
                         t.characterSpacing = 3f;
                         t.lineSpacing = 0f;
+                        Fit(t, 0.07f, new Vector2(1.2f, 0.18f), 0.3f, 0.8f);
                         changed++;
                         break;
                     case "TutorialText":
                         Apply(t, body, hudMat, EctoWhite);
-                        t.fontSize = 0.45f;
                         t.transform.localRotation = Quaternion.identity;
                         RemoveCard(t);
+                        Fit(t, -0.15f, new Vector2(1.1f, 0.3f), 0.16f, 0.38f);
                         changed++;
                         break;
                 }
@@ -203,6 +209,22 @@ namespace Espectros.EditorTools
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             Debug.Log($"[Espectros] Estilo Ectoplasma aplicado a {changed} textos. Guarda la escena (Ctrl+S).");
+        }
+
+        // Cada texto del HUD en su franja (sin solaparse) y con tamaño automático para que siempre quepa en ella
+        static void Fit(TextMeshPro t, float y, Vector2 rect, float minSize, float maxSize)
+        {
+            Undo.RecordObject(t.transform, "Estilo Ectoplasma");
+            var p = t.transform.localPosition;
+            t.transform.localPosition = new Vector3(p.x, y, p.z);
+            t.rectTransform.sizeDelta = rect;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = minSize;
+            t.fontSizeMax = maxSize;
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.overflowMode = TextOverflowModes.Overflow;
+            t.alignment = TextAlignmentOptions.Center;
+            EditorUtility.SetDirty(t);
         }
 
         // Quita la ficha de papel del estilo Expediente (si estaba)

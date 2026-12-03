@@ -52,7 +52,8 @@ namespace Espectros
                 warnedMode = true;
                 Debug.LogWarning($"[Espectros] Pelotas en las mesas desactivadas: Throw Mode es {settings.throwMode} (tiene que ser Pickup)");
             }
-            bool playing = Enabled && gm != null && (gm.IsPlaying || gm.State == GameState.Tutorial);
+            // También en el aviso de «Ronda N» y entre rondas: así no se pierde la pelota que se tiene en la mano
+            bool playing = Enabled && gm != null && BallThrower.CanThrowNow();
             if (!playing)
             {
                 foreach (var p in pickups) Hide(p);
@@ -197,7 +198,7 @@ namespace Espectros
                     {
                         if (hit.normal.y < 0.8f) continue;
                         if (hit.point.y - FloorY() < 0.3f) break; // ya es el suelo: el mueble no tiene superficie aquí
-                        if (TooClose(hit.point)) break;
+                        if (TooClose(hit.point) || !InsideRoom(hit.point)) break;
                         pos = hit.point;
                         return true;
                     }
@@ -208,7 +209,7 @@ namespace Espectros
                     float a = Random.value * Mathf.PI * 2f;
                     Vector3 from = PlayerHead.Position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(0.6f, 1.5f);
                     if (Physics.Raycast(from, Vector3.down, out var hit, 3f, Layers.SceneMeshMask, QueryTriggerInteraction.Ignore)
-                        && hit.normal.y > 0.8f && !TooClose(hit.point))
+                        && hit.normal.y > 0.8f && !TooClose(hit.point) && InsideRoom(hit.point))
                     {
                         pos = hit.point;
                         return true;
@@ -231,6 +232,9 @@ namespace Espectros
                 floorY = hit.point.y;
             return float.IsNaN(floorY) ? PlayerHead.Position.y - 1.5f : floorY;
         }
+
+        // Dentro de la caja de la habitación (si aún no hay mesh, vale cualquier sitio)
+        static bool InsideRoom(Vector3 p) => !Ball.RoomBounds(out Bounds room) || room.Contains(p + Vector3.up * 0.05f);
 
         bool TooClose(Vector3 p)
         {

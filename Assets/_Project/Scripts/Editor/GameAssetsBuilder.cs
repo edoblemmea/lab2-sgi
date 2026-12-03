@@ -207,6 +207,10 @@ namespace Espectros.EditorTools
                 if (changed) EditorUtility.SetDirty(r);
             }
 
+            // Sin la ronda 4 (la de los invisibles al final): el juego tiene 4 rondas y la última es la del jefe.
+            // El asset Round_4 se queda en la carpeta, pero no entra en la lista del GameManager.
+            if (a.rounds.Count == 5) a.rounds.RemoveAt(3);
+
             UpdatePinchShape();
             AssetDatabase.SaveAssets();
 

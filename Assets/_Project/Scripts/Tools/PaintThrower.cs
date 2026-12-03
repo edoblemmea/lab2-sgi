@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace Espectros
 {
-    // Pintura: se lanza con el gesto de pellizco y soltar (HandGestureRouter.Thrown con ThrowKind.Pinch).
+    // Pintura: se lanza empujando las dos manos hacia delante a la vez (HandGestureRouter.Thrown con ThrowKind.Pinch).
     // La gota vuela con gravedad; al chocar con la habitación deja una mancha que se adapta a la mesh
     // (SurfaceLiquid) y revela a los fantasmas invisibles cercanos. En el editor: tecla V.
     public class PaintThrower : MonoBehaviour
@@ -51,7 +51,7 @@ namespace Espectros
             float speed = Mathf.Clamp(velocity.magnitude * settings.paintThrowMultiplier, settings.paintMinSpeed, settings.paintMaxSpeed);
             // Ayuda de puntería: hacia la mirada y, si hay uno cerca, hacia un fantasma invisible (aunque no se vea)
             System.Func<GhostController, bool> target = g => g.Type != null && g.Weakness == GhostWeakness.PaintThenFlashlight;
-            Vector3 dir = settings.throwMode == ThrowMode.Motion
+            Vector3 dir = settings.UsesCrosshair
                 ? AimAssist.GazeDirection(origin, target)
                 : AimAssist.ThrowDirection(origin, velocity, target);
             Throw(origin, dir * speed);
@@ -74,6 +74,7 @@ namespace Espectros
         {
             if (blobPrefab == null) { Debug.LogError("[Espectros] PaintThrower: falta el prefab de la pintura"); return false; }
             if (Time.time - lastThrow < settings.paintCooldown) return false;
+            if (!BallThrower.CanThrowNow()) return false;
             lastThrow = Time.time;
 
             Color c = palette.Length > 0 ? palette[colorIndex++ % palette.Length] : Color.magenta;
