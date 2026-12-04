@@ -111,6 +111,77 @@ namespace Espectros
         [Tooltip("Velocidad máxima de la mano para abrirlo (m/s)")]
         public float wristMenuMaxHandSpeed = 0.35f;
 
+        [Header("Pelota")]
+        public int ballsAtStart = 5;
+        public int maxBalls = 10;
+        [Tooltip("Multiplicador de la velocidad de la mano al lanzar")]
+        public float ballThrowMultiplier = 1.5f;
+        public float ballMinSpeed = 2.5f;
+        public float ballMaxSpeed = 9f;
+        [Tooltip("Rebote del Physic Material (0-1)")]
+        public float ballBounciness = 0.8f;
+        [Tooltip("Segundos hasta que la pelota desaparece")]
+        public float ballLifetime = 8f;
+        [Tooltip("Cada cuántos segundos se recarga una pelota (hasta tener Balls At Start; con estrellas se puede pasar)")]
+        public float ballRechargeTime = 4f;
+
+        [Header("Pintura (revela al fantasma invisible)")]
+        public float paintThrowMultiplier = 1.4f;
+        public float paintMinSpeed = 3f;
+        public float paintMaxSpeed = 8f;
+        [Tooltip("Tiempo mínimo entre dos lanzamientos (s)")]
+        public float paintCooldown = 0.4f;
+        [Tooltip("Radio de la mancha (m)")]
+        public float paintRadius = 0.18f;
+        [Tooltip("Tiempo que el fantasma invisible queda visible y vulnerable a la linterna (s)")]
+        public float paintRevealTime = 6f;
+        [Tooltip("Distancia del impacto a la que la pintura revela a un fantasma (m)")]
+        public float paintRevealRadius = 0.5f;
+        [Tooltip("Tamaño de la mancha que se queda pegada al fantasma (m)")]
+        public float paintOnGhostRadius = 0.09f;
+        [Tooltip("Cuánto más claro se ve el fantasma invisible cuando está revelado (0 = su color, 1 = blanco)")]
+        [Range(0f, 1f)] public float revealedBrightness = 0.5f;
+        [Tooltip("Brillo del borde del fantasma invisible revelado")]
+        public float revealedGlow = 1.4f;
+
+        [Header("Puntos")]
+        public int killScore = 100;
+        [Tooltip("Puntos extra por cada rebote antes de dar al fantasma (carambola)")]
+        public int bounceBonus = 50;
+
+        [Header("Estrellas")]
+        [Tooltip("Estrellas a la vez en la habitación")]
+        public int starsAtOnce = 2;
+        [Tooltip("Segundos entre una estrella recogida y la siguiente")]
+        public float starRespawnTime = 8f;
+        [Tooltip("Distancia de la mano para recogerla (m)")]
+        public float starPickupDistance = 0.12f;
+        [Tooltip("Distancia de la cabeza para recogerla si no hay manos (editor) (m)")]
+        public float starPickupDistanceNoHands = 0.7f;
+        [Tooltip("Segundos de batería que recarga")]
+        public float starBatteryRecharge = 15f;
+        [Tooltip("Pelotas que da")]
+        public int starBalls = 2;
+        [Tooltip("Cada cuántas estrellas se gana un corazón")]
+        public int starsPerHeart = 5;
+
+        [Header("Sonar")]
+        public float sonarCooldown = 3f;
+        [Tooltip("Tiempo que se ven las siluetas a través de los muebles (s)")]
+        public float sonarSilhouetteTime = 2.5f;
+        [Tooltip("Velocidad de la onda sobre la mesh (m/s)")]
+        public float sonarWaveSpeed = 4f;
+        public float sonarRange = 6f;
+
+        [Header("Sonido")]
+        [Range(0f, 1f)] public float ghostAmbientVolume = 0.35f;
+        [Range(0f, 1f)] public float effectsVolume = 0.8f;
+
+        [Header("Tutorial")]
+        public bool showTutorial = true;
+        [Tooltip("Si no se hace el gesto en este tiempo, se pasa al siguiente paso (s)")]
+        public float tutorialStepTimeout = 20f;
+
         // ---- Valores derivados de la dificultad ----
         float ByDifficulty(Vector3 v) => difficulty == Difficulty.Easy ? v.x : difficulty == Difficulty.Hard ? v.z : v.y;
         public float GhostSpeedMultiplier => ByDifficulty(ghostSpeedByDifficulty);
@@ -119,7 +190,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 3;
+        const int CurrentVersion = 4;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -150,6 +221,12 @@ namespace Espectros
                 peekDuration = 4f;
                 fleeSpeedFactor = 1.2f;
                 hiddenTime = new Vector2(1.5f, 3.5f);
+            }
+            if (settingsVersion < 4)
+            {
+                // Sonar más frecuente y siluetas más largas, para que dé tiempo a apuntar
+                sonarCooldown = 3f;
+                sonarSilhouetteTime = 2.5f;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
