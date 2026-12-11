@@ -32,7 +32,7 @@ namespace Espectros.EditorTools
         const string WhiteHint = "FANTASMA BLANCO|Ilumínalo con la linterna";
         const string MischiefHint = "FANTASMA TRAVIESO|La luz no le basta: lánzale una pelota";
         const string InvisibleHint = "FANTASMA INVISIBLE|Empuja las dos manos para pintarlo y luego ilumínalo";
-        const string BossHint = "¡EL JEFE!|Cambia de color: usa la herramienta de cada fantasma";
+        const string BossHint = "¡EL JEFE!|Linterna, luego pelota grande y al final cubo de pintura y linterna";
 
         static void SetHint(GhostType t, string hint)
         {

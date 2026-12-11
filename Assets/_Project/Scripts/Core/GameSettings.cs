@@ -117,6 +117,28 @@ namespace Espectros
         [Tooltip("Separación del charco respecto a la superficie (m)")]
         public float liquidSurfaceOffset = 0.01f;
 
+        [Header("Jefe final")]
+        [Tooltip("El jefe va por fases: primero linterna, luego travieso (pelota grande) y al final invisible (cubo de " +
+                 "pintura y linterna). Al derrotar cada fase crece. Desactivado: cambia de tipo cada pocos segundos y se divide.")]
+        public bool bossByPhases = true;
+        [Tooltip("Cuánto crece el jefe al pasar a la siguiente fase")]
+        public float bossGrowthPerPhase = 1.3f;
+        [Tooltip("Vida de cada fase = vida del tipo × este valor")]
+        public float bossPhaseHealthMultiplier = 4f;
+        [Tooltip("Diámetro de la pelota grande (m)")]
+        public float bigBallSize = 0.25f;
+        public Color bigBallColor = new Color(1f, 0.45f, 0.1f, 1f);
+        [Tooltip("Tamaño del cubo de pintura (m)")]
+        public float bucketSize = 0.28f;
+        public Color bucketColor = new Color(1f, 0.2f, 0.7f, 1f);
+        [Tooltip("Cubo de pintura: tamaño de la gota (× la normal)")]
+        public float bucketBlobScale = 3f;
+        [Tooltip("Cubo de pintura: radio de la mancha en la habitación (m)")]
+        public float bucketPaintRadius = 0.6f;
+        [Tooltip("Cubo de pintura: radio (m) y tiempo (s) de revelado")]
+        public float bucketRevealRadius = 1.5f;
+        public float bucketRevealTime = 12f;
+
         [Header("Jugadora")]
         public int maxHearts = 3;
         public float invulnerabilityTime = 2f;
@@ -154,6 +176,9 @@ namespace Espectros
         public float paintTwoHandSpeed = 1.2f;
         [Tooltip("Pintura con las dos manos: tiempo mínimo entre dos lanzamientos (s)")]
         public float paintTwoHandCooldown = 0.8f;
+        [Tooltip("Después de lanzar pintura con las dos manos, la linterna se apaga y no se vuelve a encender hasta " +
+                 "bajar la mano derecha y repetir el gesto (y como mínimo este tiempo, s). Así la pintura no revela y mata a la vez.")]
+        public float paintFlashlightBlockTime = 0.6f;
         public float paintThrowMultiplier = 1.4f;
         public float paintMinSpeed = 3f;
         public float paintMaxSpeed = 8f;

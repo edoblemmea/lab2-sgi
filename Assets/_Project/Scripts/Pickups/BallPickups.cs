@@ -8,12 +8,17 @@ namespace Espectros
     // en otro mueble: hay que moverse por la habitación para recargar.
     // Las pelotas lanzadas, cuando se paran (en el suelo o en un mueble), se quedan ahí y se pueden volver a coger.
     // Sin manos (editor): se cogen acercando la cabeza y se lanzan con la tecla B.
+    // Ball: pelota normal. BigBall y Bucket solo salen en las fases del jefe que los necesitan
+    public enum PickupKind { Ball, BigBall, Bucket }
+
     public class BallPickups : MonoBehaviour
     {
         public static BallPickups Instance { get; private set; }
 
         [SerializeField] Material ballMaterial;
         [SerializeField] float ballSize = 0.08f;
+        [Tooltip("Modelo del cubo de pintura (si falta, se usa un cilindro)")]
+        [SerializeField] GameObject bucketPrefab;
 
         class Pickup
         {
@@ -24,6 +29,7 @@ namespace Espectros
             public bool dropped;     // pelota lanzada que se ha quedado parada (no cuenta para las de los muebles)
             public float droppedAt;
             public float lostSince = -1f; // desde cuándo no se ve la mano que la tiene
+            public PickupKind kind;
         }
 
         readonly List<Pickup> pickups = new List<Pickup>();
@@ -35,7 +41,8 @@ namespace Espectros
         public bool IsHolding(HandSide side) => held[(int)side] != null;
         public bool IsHoldingAny => held[0] != null || held[1] != null || held[2] != null;
         // Pelotas que se pueden coger ahora (en los muebles y las lanzadas que se han quedado en el suelo)
-        public int OnFurniture { get { int n = 0; foreach (var p in pickups) if (p.active && p.heldBy < 0) n++; return n; } }
+        public int OnFurniture { get { int n = 0; foreach (var p in pickups) if (p.active && p.heldBy < 0 && p.kind == PickupKind.Ball) n++; return n; } }
+        public PickupKind HeldKind(HandSide side) => held[(int)side] != null ? held[(int)side].kind : PickupKind.Ball;
 
         void Awake() => Instance = this;
 
@@ -67,8 +74,9 @@ namespace Espectros
 
             // Siempre hay pickupBallsAtOnce en los muebles: cuando se coge una, al rato aparece otra
             int onFurniture = 0;
-            foreach (var p in pickups) if (p.active && !p.dropped && p.heldBy < 0) onFurniture++;
+            foreach (var p in pickups) if (p.active && !p.dropped && p.heldBy < 0 && p.kind == PickupKind.Ball) onFurniture++;
             if (onFurniture < settings.pickupBallsAtOnce && Time.time >= nextSpawn) Spawn();
+            UpdateSpecial();
 
             // Estado en el log cada 15 s (para depurar con adb logcat)
             if (Time.time >= nextStatusLog)
@@ -97,7 +105,7 @@ namespace Espectros
 
         void TryPick(Pickup p, bool hands)
         {
-            float d = settings.pickupDistance;
+            float d = settings.pickupDistance + ExtraRadius(p.kind);
             if (hands)
             {
                 for (int h = 0; h < 2; h++)
@@ -151,7 +159,7 @@ namespace Espectros
             var side = (HandSide)p.heldBy;
             if (tracker != null && tracker.IsTracked(side))
             {
-                p.t.position = tracker.PalmPose(side).position + tracker.PalmNormal(side) * 0.045f;
+                p.t.position = tracker.PalmPose(side).position + tracker.PalmNormal(side) * (0.045f + ExtraRadius(p.kind));
                 p.lostSince = -1f;
                 return;
             }
@@ -167,22 +175,26 @@ namespace Espectros
         }
 
         // El lanzador se queda con la pelota de esa mano (o de la cámara en el editor). Devuelve dónde estaba.
-        public bool TryConsume(HandSide side, out Vector3 position) => TryConsume((int)side, out position);
-        public bool TryConsumeEditor(out Vector3 position) => TryConsume(2, out position);
+        public bool TryConsume(HandSide side, out Vector3 position) => TryConsume((int)side, out position, out _);
+        public bool TryConsume(HandSide side, out Vector3 position, out PickupKind kind) => TryConsume((int)side, out position, out kind);
+        public bool TryConsumeEditor(out Vector3 position) => TryConsume(2, out position, out _);
+        public bool TryConsumeEditor(out Vector3 position, out PickupKind kind) => TryConsume(2, out position, out kind);
 
-        bool TryConsume(int who, out Vector3 position)
+        bool TryConsume(int who, out Vector3 position, out PickupKind kind)
         {
             position = default;
+            kind = PickupKind.Ball;
             var p = held[who];
             if (p == null) return false;
             position = p.t.position;
+            kind = p.kind;
             held[who] = null;
             Hide(p);
             return true;
         }
 
         // Una pelota lanzada se ha parado aquí: se queda para volver a cogerla
-        public void Drop(Vector3 position)
+        public void Drop(Vector3 position, PickupKind kind = PickupKind.Ball)
         {
             if (!Enabled) return;
             // Límite de pelotas en el suelo: si hay demasiadas, desaparece la más antigua
@@ -190,16 +202,16 @@ namespace Espectros
             Pickup oldest = null;
             foreach (var o in pickups)
             {
-                if (!o.active || !o.dropped || o.heldBy >= 0) continue;
+                if (!o.active || !o.dropped || o.heldBy >= 0 || o.kind != PickupKind.Ball) continue;
                 dropped++;
                 if (oldest == null || o.droppedAt < oldest.droppedAt) oldest = o;
             }
             if (dropped >= settings.pickupMaxDropped && oldest != null) Hide(oldest);
 
-            var p = GetFree();
+            var p = GetFree(kind);
             p.dropped = true;
             p.droppedAt = Time.time;
-            Place(p, position);
+            Place(p, position + Vector3.up * ExtraRadius(kind));
         }
 
         void Hide(Pickup p)
@@ -217,28 +229,111 @@ namespace Espectros
             nextSpawn = Time.time + 1f;
             if (!FindSpot(out Vector3 pos)) return;
 
-            var p = GetFree();
+            var p = GetFree(PickupKind.Ball);
             p.dropped = false;
             Place(p, pos + Vector3.up * (ballSize * 0.5f));
             Debug.Log($"[Espectros] Pelota colocada en {pos} ");
         }
 
-        Pickup GetFree()
+        Pickup GetFree(PickupKind kind)
         {
-            Pickup p = pickups.Find(x => !x.active);
+            Pickup p = pickups.Find(x => !x.active && x.kind == kind);
             if (p == null)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(go.GetComponent<Collider>());
-                go.name = "BallPickup";
+                GameObject go;
+                if (kind == PickupKind.Bucket) go = CreateBucket();
+                else
+                {
+                    go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Destroy(go.GetComponent<Collider>());
+                }
+                go.name = kind + "Pickup";
                 go.transform.SetParent(transform, false);
-                go.transform.localScale = Vector3.one * ballSize;
-                var r = go.GetComponent<Renderer>();
-                if (ballMaterial != null) r.sharedMaterial = ballMaterial;
-                p = new Pickup { t = go.transform };
+                if (kind != PickupKind.Bucket) go.transform.localScale = Vector3.one * Size(kind);
+                foreach (var r in go.GetComponentsInChildren<Renderer>())
+                {
+                    // El modelo del cubo usa un material del pipeline antiguo (se vería rosa): se usa el de la pelota
+                    if (ballMaterial != null) r.sharedMaterial = ballMaterial;
+                    if (kind != PickupKind.Ball)
+                    {
+                        var mpb = new MaterialPropertyBlock();
+                        Color c = kind == PickupKind.BigBall ? settings.bigBallColor : settings.bucketColor;
+                        mpb.SetColor("_BaseColor", c);
+                        mpb.SetColor("_Color", c);
+                        r.SetPropertyBlock(mpb);
+                    }
+                }
+                p = new Pickup { t = go.transform, kind = kind };
                 pickups.Add(p);
             }
             return p;
+        }
+
+        float Size(PickupKind k) => k == PickupKind.BigBall ? settings.bigBallSize : k == PickupKind.Bucket ? settings.bucketSize : ballSize;
+        // Lo que es más grande que una pelota normal (para cogerlo y para separarlo de la palma)
+        float ExtraRadius(PickupKind k) => k == PickupKind.Ball ? 0f : Mathf.Max(0f, (Size(k) - ballSize) * 0.5f);
+
+        // Cubo: el modelo del paquete Low Poly Casual Bucket escalado para que su lado mayor mida bucketSize
+        // y centrado en el pivote; si no está asignado, un cilindro
+        GameObject CreateBucket()
+        {
+            var root = new GameObject("Bucket");
+            float size = settings.bucketSize;
+            if (bucketPrefab != null)
+            {
+                var model = Instantiate(bucketPrefab, root.transform, false);
+                foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
+                var rs = model.GetComponentsInChildren<Renderer>();
+                if (rs.Length > 0)
+                {
+                    Bounds b = rs[0].bounds;
+                    foreach (var r in rs) b.Encapsulate(r.bounds);
+                    float k = size / Mathf.Max(0.0001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+                    Vector3 p0 = model.transform.localPosition;
+                    model.transform.localScale *= k;
+                    model.transform.localPosition = -k * (b.center - p0);
+                }
+            }
+            else
+            {
+                var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(c.GetComponent<Collider>());
+                c.transform.SetParent(root.transform, false);
+                c.transform.localScale = new Vector3(size * 0.85f, size * 0.5f, size * 0.85f);
+            }
+            return root;
+        }
+
+        // Pelota grande o cubo de pintura: hay uno en un mueble mientras el jefe está en la fase que lo necesita
+        float nextSpecialSpawn;
+        void UpdateSpecial()
+        {
+            bool needAny = false;
+            PickupKind need = PickupKind.Ball;
+            foreach (var g in GhostController.All)
+            {
+                if (g == null || !g.IsAlive || !g.IsBoss) continue;
+                if (g.Weakness == GhostWeakness.Ball) { need = PickupKind.BigBall; needAny = true; }
+                else if (g.Weakness == GhostWeakness.PaintThenFlashlight) { need = PickupKind.Bucket; needAny = true; }
+                break;
+            }
+            bool have = false;
+            foreach (var p in pickups)
+            {
+                if (!p.active || p.kind == PickupKind.Ball) continue;
+                if (needAny && p.kind == need) have = true;
+                else Hide(p); // ya no hace falta (otra fase del jefe o jefe derrotado)
+            }
+            if (!needAny) return;
+            if (need == PickupKind.BigBall)
+                foreach (var b in Ball.ActiveBalls) if (b != null && b.IsBig) have = true; // la que está volando
+            if (have || Time.time < nextSpecialSpawn) return;
+            nextSpecialSpawn = Time.time + 1f;
+            if (!FindSpot(out Vector3 pos)) return;
+            var sp = GetFree(need);
+            sp.dropped = false;
+            Place(sp, pos + Vector3.up * (Size(need) * 0.5f));
+            Debug.Log($"[Espectros] {(need == PickupKind.BigBall ? "Pelota grande" : "Cubo de pintura")} colocado en {pos}");
         }
 
         void Place(Pickup p, Vector3 center)

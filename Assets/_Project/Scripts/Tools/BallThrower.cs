@@ -86,13 +86,19 @@ namespace Espectros
                 // Lanza la pelota cogida de la mesa (no gasta pelotas del contador).
                 // Se comprueba antes de quitársela de la mano: si no se puede lanzar ahora, la sigue teniendo
                 if (!CanThrowNow()) { Debug.Log($"[Espectros] Pelota no lanzada: estado {GameManager.Instance?.State}"); return; }
-                if (BallPickups.Instance == null || !BallPickups.Instance.TryConsume(hand, out Vector3 held))
+                if (BallPickups.Instance == null || !BallPickups.Instance.TryConsume(hand, out Vector3 held, out PickupKind heldKind))
                 {
                     Debug.Log($"[Espectros] Lanzamiento sin pelota en la mano ({hand})");
                     return;
                 }
+                if (heldKind == PickupKind.Bucket)
+                {
+                    // Cubo de pintura: lanza una gota enorme
+                    if (PaintThrower.Instance != null) PaintThrower.Instance.ThrowBucket(held, velocity);
+                    return;
+                }
                 ThrowDebug?.Invoke(held, velocity.normalized, dir, speed);
-                Throw(held + dir * 0.03f, dir * speed, false);
+                Throw(held + dir * 0.03f, dir * speed, false, heldKind == PickupKind.BigBall);
                 return;
             }
             ThrowDebug?.Invoke(origin, velocity.normalized, dir, speed);
@@ -124,8 +130,11 @@ namespace Espectros
                 if (settings.throwMode == ThrowMode.Pickup)
                 {
                     // En el editor: primero hay que acercarse a una pelota encima de un mueble
-                    if (BallPickups.Instance != null && BallPickups.Instance.TryConsumeEditor(out Vector3 held))
-                        Throw(held, dir * 6f, false);
+                    if (BallPickups.Instance != null && BallPickups.Instance.TryConsumeEditor(out Vector3 held, out PickupKind heldKind))
+                    {
+                        if (heldKind == PickupKind.Bucket) { if (PaintThrower.Instance != null) PaintThrower.Instance.ThrowBucket(held, dir * 5f); }
+                        else Throw(held, dir * 6f, false, heldKind == PickupKind.BigBall);
+                    }
                     else if (ScoreManager.Instance != null) ScoreManager.Instance.Announce("Coge una pelota de una mesa");
                 }
                 else Throw(head.position + head.forward * 0.3f - head.up * 0.1f, dir * 6f);
@@ -133,7 +142,7 @@ namespace Espectros
 #endif
         }
 
-        public bool Throw(Vector3 origin, Vector3 velocity, bool useInventory = true)
+        public bool Throw(Vector3 origin, Vector3 velocity, bool useInventory = true, bool big = false)
         {
             if (ballPrefab == null) { Debug.LogError("[Espectros] BallThrower: falta el prefab de la pelota"); return false; }
             if (useInventory && Balls <= 0) return false;
@@ -141,7 +150,7 @@ namespace Espectros
 
             if (useInventory) Balls--;
             var ball = pool.Count > 0 ? pool.Dequeue() : CreateBall();
-            ball.Launch(this, origin, velocity, settings.ballLifetime);
+            ball.Launch(this, origin, velocity, settings.ballLifetime, big);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Throw, origin, 0.6f);
             Debug.Log($"[Espectros] Pelota lanzada a {velocity.magnitude:0.0} m/s (quedan {Balls})");
             Thrown?.Invoke();

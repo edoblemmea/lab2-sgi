@@ -12,6 +12,8 @@ namespace Espectros
         public Vector3 Velocity => rb != null ? rb.linearVelocity : Vector3.zero;
         public int Bounces { get; private set; }
         public bool Active { get; private set; }
+        // Pelota grande: la única que elimina al jefe en su fase de travieso
+        public bool IsBig { get; private set; }
 
         Rigidbody rb;
         BallThrower owner;
@@ -19,7 +21,10 @@ namespace Espectros
         int sceneMeshLayer, furnitureLayer;
         float lastBounceSound;
         Vector3 lastPos;
-        float radius;
+        float radius, baseRadius;
+        Vector3 baseScale;
+        Renderer rend;
+        MaterialPropertyBlock mpb;
 
         void Awake()
         {
@@ -30,6 +35,9 @@ namespace Espectros
             furnitureLayer = Layers.Furniture;
             var sc = GetComponent<SphereCollider>();
             radius = sc.radius * Mathf.Max(transform.lossyScale.x, 0.0001f);
+            baseRadius = radius;
+            baseScale = transform.localScale;
+            rend = GetComponentInChildren<Renderer>();
             // Solo choca con la habitación (mesh y muebles) y los fantasmas: así no rebota en los colliders
             // de las manos de la plantilla al salir de la palma
             int keep = Layers.SceneMeshMask | (1 << Layers.Furniture) | Layers.GhostMask;
@@ -37,9 +45,21 @@ namespace Espectros
             sc.excludeLayers = ~keep;
         }
 
-        public void Launch(BallThrower thrower, Vector3 position, Vector3 velocity, float lifetime)
+        public void Launch(BallThrower thrower, Vector3 position, Vector3 velocity, float lifetime, bool big = false)
         {
             owner = thrower;
+            IsBig = big;
+            var s = GameSettings.Instance;
+            float k = big ? s.bigBallSize * 0.5f / Mathf.Max(0.0001f, baseRadius) : 1f;
+            transform.localScale = baseScale * k;
+            radius = baseRadius * k;
+            if (rend != null)
+            {
+                if (mpb == null) mpb = new MaterialPropertyBlock();
+                mpb.Clear();
+                if (big) { mpb.SetColor("_BaseColor", s.bigBallColor); mpb.SetColor("_Color", s.bigBallColor); }
+                rend.SetPropertyBlock(mpb);
+            }
             Bounces = 0;
             Active = true;
             transform.position = position;
@@ -185,14 +205,15 @@ namespace Espectros
         void HitGhost(GhostController ghost)
         {
             if (!Active || !ghost.IsAlive) return;
-            bool kills = ghost.Type != null && ghost.Weakness == GhostWeakness.Ball;
-            ghost.HitByBall(Bounces);
+            bool kills = ghost.Type != null && ghost.KilledByBall(IsBig);
+            ghost.HitByBall(Bounces, IsBig);
             var score = ScoreManager.Instance;
             if (kills && score != null) score.AddCarambola(Bounces);
             else if (!kills && score != null && ghost.Type != null)
             {
                 // Explicar por qué no muere
-                score.Announce(ghost.Weakness == GhostWeakness.Flashlight
+                score.Announce(ghost.Weakness == GhostWeakness.Ball ? "¡Es demasiado grande! Coge la pelota grande"
+                    : ghost.Weakness == GhostWeakness.Flashlight
                     ? "¡Aturdido! A este, con la linterna"
                     : "¡Aturdido! A este, con pintura y linterna");
             }
@@ -207,7 +228,7 @@ namespace Espectros
             Vector3 p = transform.position;
             bool inside = !RoomBounds(out Bounds room) || room.Contains(p);
             if (inside && BallPickups.Instance != null && GameSettings.Instance.throwMode == ThrowMode.Pickup)
-                BallPickups.Instance.Drop(p);
+                BallPickups.Instance.Drop(p, IsBig ? PickupKind.BigBall : PickupKind.Ball);
             Despawn();
         }
 

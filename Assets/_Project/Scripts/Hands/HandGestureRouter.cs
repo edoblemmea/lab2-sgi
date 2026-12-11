@@ -35,6 +35,10 @@ namespace Espectros
         public event Action Clapped;
 
         public bool FlashlightActive { get; private set; }
+        // La linterna no se enciende justo después de lanzar pintura con las dos manos (la palma derecha
+        // también mira hacia delante al empujar): hay que bajar la mano y volver a hacer el gesto
+        public bool FlashlightBlockedByPaint { get; private set; }
+        float paintBlockMinUntil;
 
         readonly bool[] holding = new bool[2];
         readonly ThrowKind[] holdKind = new ThrowKind[2];
@@ -165,6 +169,8 @@ namespace Espectros
             if ((pl - pr).magnitude > 0.6f) return;
 
             nextTwoHandPaint = Time.time + s.paintTwoHandCooldown;
+            FlashlightBlockedByPaint = true;
+            paintBlockMinUntil = Time.time + s.paintFlashlightBlockTime;
             motionArmed[0] = motionArmed[1] = false;
             Thrown?.Invoke(HandSide.Right, ThrowKind.Pinch, (pl + pr) * 0.5f, (vl + vr) * 0.5f);
             Show($"Pintura con las dos manos {(vl.magnitude + vr.magnitude) * 0.5f:0.0} m/s");
@@ -249,6 +255,7 @@ namespace Espectros
         {
             if (tracker == null) return;
             var s = GameSettings.Instance;
+            if (FlashlightBlockedByPaint && !FlashlightActive && Time.time >= paintBlockMinUntil) FlashlightBlockedByPaint = false;
 
             for (int h = 0; h < 2; h++)
             {

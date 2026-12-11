@@ -123,7 +123,7 @@ namespace Espectros
                 bossPhase = 0;
                 phaseType = type.bossPhases[0];
                 bossSegmentsLeft = Mathf.Max(1, type.bossSegments);
-                Health = type.bossSegmentHealth;
+                Health = settings.bossByPhases ? BossPhaseHealth(phaseType) : type.bossSegmentHealth;
                 bossPhaseTimer = 0f;
             }
             if (debugLabel == null) CreateDebugLabel();
@@ -326,9 +326,15 @@ namespace Espectros
             Damage(amount);
         }
 
-        public void HitByBall(int bounces)
+        public void HitByBall(int bounces) => HitByBall(bounces, false);
+
+        // ¿La pelota lo elimina? Al jefe en su fase de travieso solo le vale la pelota grande
+        public bool KilledByBall(bool big) => Weakness == GhostWeakness.Ball && (!IsBoss || big);
+
+        public void HitByBall(int bounces, bool big)
         {
             if (!IsAlive) return;
+            if (Weakness == GhostWeakness.Ball && !KilledByBall(big)) { stunTimer = 1f; return; }
             if (Weakness == GhostWeakness.Ball)
             {
                 Debug.Log($"[Espectros] Pelota: fantasma {Type.displayName} eliminado con {bounces} rebotes");
@@ -347,9 +353,22 @@ namespace Espectros
         public void Reveal(float seconds) => revealedUntil = Mathf.Max(revealedUntil, Time.time + seconds);
 
         // La pintura que le da se queda pegada como una mancha que se mueve con él (y lo revela)
-        public void AddPaint(Color color, Vector3 worldPoint, float radius, float revealSeconds)
+        // El jefe invisible es demasiado grande: solo se revela con el cubo de pintura
+        public bool NeedsBucket => IsBoss && Weakness == GhostWeakness.PaintThenFlashlight;
+        float nextBucketHint;
+
+        public void AddPaint(Color color, Vector3 worldPoint, float radius, float revealSeconds, bool bucket = false)
         {
             if (!IsAlive) return;
+            if (NeedsBucket && !bucket)
+            {
+                if (ScoreManager.Instance != null && Time.time >= nextBucketHint)
+                {
+                    nextBucketHint = Time.time + 4f;
+                    ScoreManager.Instance.Announce("¡Es demasiado grande! Coge el cubo de pintura");
+                }
+                return;
+            }
             Reveal(revealSeconds);
             int i = paintNext;
             paintNext = (paintNext + 1) % MaxPaint;
@@ -395,7 +414,8 @@ namespace Espectros
         {
             Health -= amount;
             if (Health > 0f) return;
-            if (IsBoss && bossSegmentsLeft > 1) BossSplit();
+            if (IsBoss && settings.bossByPhases && Type.bossPhases != null && bossPhase < Type.bossPhases.Length - 1) BossNextPhase();
+            else if (IsBoss && !settings.bossByPhases && bossSegmentsLeft > 1) BossSplit();
             else Die();
         }
 
@@ -408,7 +428,7 @@ namespace Espectros
                 transform.position = Vector3.MoveTowards(transform.position, dodgeTarget, Speed * 6f * Time.deltaTime);
                 return true;
             }
-            if (Kind.dodgeChance <= 0f || stunTimer > 0f || StunnedByLight) return false;
+            if (Kind.dodgeChance <= 0f || stunTimer > 0f || StunnedByLight || IsBoss) return false; // el jefe es demasiado grande para esquivar
             foreach (var b in Ball.ActiveBalls)
             {
                 if (b == null || b == lastBallChecked) continue;
@@ -443,6 +463,7 @@ namespace Espectros
 
         void UpdateBossPhase()
         {
+            if (settings.bossByPhases) return; // por fases: solo cambia al derrotar cada una
             var phases = Type.bossPhases;
             if (phases == null || phases.Length < 2) return;
             bossPhaseTimer += Time.deltaTime;
@@ -456,6 +477,30 @@ namespace Espectros
             if (ScoreManager.Instance != null)
                 ScoreManager.Instance.Announce($"¡El jefe cambia! Ahora es {phaseType.displayName.ToLower()}");
             Debug.Log($"[Espectros] Jefe: cambia a {phaseType.displayName}");
+        }
+
+        float BossPhaseHealth(GhostType phase) => (phase != null ? phase.health : 1.5f) * settings.bossPhaseHealthMultiplier;
+
+        // Jefe por fases: al derrotar una, crece y pasa al siguiente tipo (linterna → pelota grande → cubo de pintura y linterna)
+        void BossNextPhase()
+        {
+            bossPhase++;
+            phaseType = Type.bossPhases[bossPhase];
+            Health = BossPhaseHealth(phaseType);
+            transform.localScale *= settings.bossGrowthPerPhase;
+            revealedUntil = -1f;
+            paintCount = 0;
+            stunTimer = 1.5f;
+            ApplyColor(0f);
+            RefreshMaterials();
+            PlayAnim("attack");
+            Play(null, SfxLibrary.GhostAppear);
+            string msg = phaseType.weakness == GhostWeakness.Ball ? "¡El jefe crece! Ahora es travieso: lánzale la pelota grande"
+                : phaseType.weakness == GhostWeakness.PaintThenFlashlight ? "¡El jefe se vuelve invisible! Píntalo con el cubo y luego linterna"
+                : $"¡El jefe crece! Ahora es {phaseType.displayName.ToLower()}";
+            if (ScoreManager.Instance != null) ScoreManager.Instance.Announce(msg);
+            Debug.Log($"[Espectros] Jefe: fase {bossPhase + 1}/{Type.bossPhases.Length} ({phaseType.displayName}), escala {transform.localScale.x:0.00}");
+            SetState(GhostState.Fleeing);
         }
 
         void BossSplit()

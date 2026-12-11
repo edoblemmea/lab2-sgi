@@ -13,13 +13,17 @@ namespace Espectros
         Vector3 velocity;
         Color color;
         float despawnAt;
-        bool active;
+        bool active, bucket;
+        Vector3 baseScale = Vector3.zero;
         MaterialPropertyBlock mpb;
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
-        public void Launch(PaintThrower thrower, Vector3 position, Vector3 vel, Color c)
+        public void Launch(PaintThrower thrower, Vector3 position, Vector3 vel, Color c, bool isBucket = false)
         {
             owner = thrower;
+            bucket = isBucket;
+            if (baseScale == Vector3.zero) baseScale = transform.localScale;
+            transform.localScale = baseScale * (isBucket ? GameSettings.Instance.bucketBlobScale : 1f);
             transform.position = position;
             velocity = vel;
             color = c;
@@ -47,13 +51,14 @@ namespace Espectros
             var s = GameSettings.Instance;
 
             // ¿Ha tocado a un fantasma? (sus colliders son triggers en la capa Ghost)
-            if (dist > 0f && Physics.SphereCast(pos, 0.05f, step / dist, out var gh, dist, Layers.GhostMask, QueryTriggerInteraction.Collide))
+            if (dist > 0f && Physics.SphereCast(pos, bucket ? 0.2f : 0.05f, step / dist, out var gh, dist, Layers.GhostMask, QueryTriggerInteraction.Collide))
             {
                 var g = gh.collider.GetComponentInParent<GhostController>();
                 if (g != null && g.IsAlive)
                 {
                     // La pintura se queda pegada en el fantasma (y no sigue volando)
-                    g.AddPaint(color, gh.point, s.paintOnGhostRadius, s.paintRevealTime);
+                    g.AddPaint(color, gh.point, s.paintOnGhostRadius * (bucket ? 2.5f : 1f),
+                               bucket ? s.bucketRevealTime : s.paintRevealTime, bucket);
                     Debug.Log($"[Espectros] Pintura: fantasma {g.Type.displayName} manchado y revelado");
                     if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.GhostDie, gh.point, 0.4f, 1.8f);
                     Finish();
@@ -79,17 +84,19 @@ namespace Espectros
                 // Si ha dado en la mesh, el triángulo viene en el hit; si ha dado en la caja de un mueble,
                 // SurfaceLiquid busca la mesh con un rayo corto contra la normal
                 if (hit.collider is MeshCollider && hit.collider.gameObject.layer == Layers.SceneMesh)
-                    liquid.SpawnFromHit(hit, color, s.paintRadius);
+                    liquid.SpawnFromHit(hit, color, bucket ? s.bucketPaintRadius : s.paintRadius);
                 else
-                    liquid.Spawn(hit.point, hit.normal, color, s.paintRadius);
+                    liquid.Spawn(hit.point, hit.normal, color, bucket ? s.bucketPaintRadius : s.paintRadius);
             }
 
             // Revela a los fantasmas invisibles cerca del impacto
+            // (al jefe invisible solo lo revela el cubo de pintura)
+            float rr = bucket ? s.bucketRevealRadius : s.paintRevealRadius;
             foreach (var g in GhostController.All)
             {
-                if (g == null || !g.IsAlive) continue;
-                if ((g.Center - hit.point).sqrMagnitude <= s.paintRevealRadius * s.paintRevealRadius)
-                    g.Reveal(s.paintRevealTime);
+                if (g == null || !g.IsAlive || (g.NeedsBucket && !bucket)) continue;
+                if ((g.Center - hit.point).sqrMagnitude <= rr * rr)
+                    g.Reveal(bucket ? s.bucketRevealTime : s.paintRevealTime);
             }
 
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.GhostDie, hit.point, 0.4f, 1.6f);

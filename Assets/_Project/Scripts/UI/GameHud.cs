@@ -97,9 +97,21 @@ namespace Espectros
 
             statusText.text = $"Ronda {gm.RoundIndex + 1}/{gm.RoundCount}   {time}   {hearts}   Puntos: {Score}\n" +
                               $"Fantasmas: {ghosts}   Linterna: {battery}   " +
-                              (pickupMode ? (pickups.IsHoldingAny ? "<color=#ffb060>Pelota en la mano</color>" : $"Pelotas: {pickups.OnFurniture}")
+                              (pickupMode ? (pickups.IsHoldingAny ? $"<color=#ffb060>{HeldName(pickups)} en la mano</color>" : $"Pelotas: {pickups.OnFurniture}")
                                           : $"Pelotas: {balls}") +
                               $"   Estrellas: {StarWallet.Stars}   Sonar: {sonarText}";
+        }
+
+        static string HeldName(BallPickups p)
+        {
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+                if (p.IsHolding(side))
+                    switch (p.HeldKind(side))
+                    {
+                        case PickupKind.BigBall: return "Pelota grande";
+                        case PickupKind.Bucket: return "Cubo de pintura";
+                    }
+            return "Pelota";
         }
     }
 }

@@ -100,6 +100,25 @@ namespace Espectros
             return true;
         }
 
+        // Cubo de pintura (fase invisible del jefe): una gota enorme que revela al jefe. No tiene recarga
+        // porque el cubo se gasta al lanzarlo (y sale otro en un mueble).
+        public bool ThrowBucket(Vector3 origin, Vector3 handVelocity)
+        {
+            if (blobPrefab == null) { Debug.LogError("[Espectros] PaintThrower: falta el prefab de la pintura"); return false; }
+            if (!BallThrower.CanThrowNow()) return false;
+            float speed = Mathf.Clamp(handVelocity.magnitude * settings.paintThrowMultiplier, settings.paintMinSpeed, settings.paintMaxSpeed);
+            System.Func<GhostController, bool> target = g => g.Type != null && g.Weakness == GhostWeakness.PaintThenFlashlight;
+            Vector3 dir = settings.UsesCrosshair
+                ? AimAssist.GazeDirection(origin, target)
+                : AimAssist.ThrowDirection(origin, handVelocity, target);
+            var blob = pool.Count > 0 ? pool.Dequeue() : Instantiate(blobPrefab);
+            blob.Launch(this, origin + dir * 0.1f, dir * speed, settings.bucketColor, true);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Throw, origin, 0.8f, 0.8f);
+            Debug.Log($"[Espectros] Cubo de pintura lanzado a {speed:0.0} m/s");
+            Thrown?.Invoke();
+            return true;
+        }
+
         public void Return(PaintBlob b) => pool.Enqueue(b);
     }
 }

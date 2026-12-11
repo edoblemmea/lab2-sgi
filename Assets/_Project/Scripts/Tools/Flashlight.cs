@@ -59,7 +59,8 @@ namespace Espectros
             bool handTracked = tracker != null && tracker.IsTracked(HandSide.Right);
             // Con una pelota en la mano derecha no se enciende: al lanzar, la palma mira hacia delante
             bool holdingBall = BallPickups.Instance != null && BallPickups.Instance.IsHolding(HandSide.Right);
-            bool wantOn = router != null && router.FlashlightActive && handTracked && !holdingBall;
+            bool paintBlock = router != null && router.FlashlightBlockedByPaint;
+            bool wantOn = router != null && router.FlashlightActive && handTracked && !holdingBall && !paintBlock;
 #if ENABLE_INPUT_SYSTEM
             bool keyOn = Keyboard.current != null && Keyboard.current.fKey.isPressed;
             wantOn |= keyOn;
@@ -68,7 +69,7 @@ namespace Espectros
 #endif
             // Si el reconocimiento del gesto parpadea, no apagarla al instante
             if (wantOn) lastWantTime = Time.time;
-            else if (handTracked && !holdingBall && Time.time - lastWantTime < settings.flashlightOffDelay) wantOn = true;
+            else if (handTracked && !holdingBall && !paintBlock && Time.time - lastWantTime < settings.flashlightOffDelay) wantOn = true;
             if (wantOn && Battery <= 0f) wantOn = false;
             if (wantOn != IsOn) SetOn(wantOn);
 
