@@ -42,7 +42,9 @@ namespace Espectros
             Clear();
             foreach (var e in cfg.ghosts)
                 if (e.type != null)
-                    for (int i = 0; i < e.count; i++) (e.spawnAfterOthers ? lateQueue : queue).Add(e.type);
+                    for (int i = 0, n = GameSettings.Instance.GhostCount(e.count); i < n; i++)
+                        (e.spawnAfterOthers ? lateQueue : queue).Add(e.type);
+            Debug.Log($"[Espectros] Ronda con {queue.Count + lateQueue.Count} fantasmas (dificultad {GameSettings.Instance.difficulty})");
             // Mezclar el orden de los tipos
             for (int i = queue.Count - 1; i > 0; i--)
             {
@@ -56,11 +58,11 @@ namespace Espectros
         {
             while (queue.Count > 0)
             {
-                while (alive.Count >= Mathf.Max(1, cfg.maxAlive)) yield return null;
+                while (alive.Count >= Mathf.Max(1, GameSettings.Instance.MaxAlive(cfg.maxAlive))) yield return null;
                 var type = queue[0];
                 queue.RemoveAt(0);
                 Spawn(type, cfg.ghostSpeedMultiplier);
-                yield return new WaitForSeconds(cfg.spawnInterval);
+                yield return new WaitForSeconds(cfg.spawnInterval * GameSettings.Instance.SpawnIntervalMultiplier);
             }
 
             // Los que salen al final: cuando ya no queda ningún otro fantasma vivo
@@ -71,11 +73,11 @@ namespace Espectros
                 Debug.Log($"[Espectros] Aparecen los últimos fantasmas de la ronda ({lateQueue.Count})");
                 while (lateQueue.Count > 0)
                 {
-                    while (alive.Count >= Mathf.Max(1, cfg.maxAlive)) yield return null;
+                    while (alive.Count >= Mathf.Max(1, GameSettings.Instance.MaxAlive(cfg.maxAlive))) yield return null;
                     var type = lateQueue[0];
                     lateQueue.RemoveAt(0);
                     Spawn(type, cfg.ghostSpeedMultiplier);
-                    yield return new WaitForSeconds(cfg.spawnInterval);
+                    yield return new WaitForSeconds(cfg.spawnInterval * GameSettings.Instance.SpawnIntervalMultiplier);
                 }
             }
             routine = null;

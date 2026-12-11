@@ -15,7 +15,7 @@ namespace Espectros
         [SerializeField] AudioClip hurtSound;
 
         public int Hearts { get; private set; }
-        public int MaxHearts => GameSettings.Instance.maxHearts;
+        public int MaxHearts => GameSettings.Instance.MaxHearts;
         public bool IsDead => Hearts <= 0;
         public bool IsInvulnerable => Time.time < invulnerableUntil;
 
@@ -32,11 +32,30 @@ namespace Espectros
             mpb = new MaterialPropertyBlock();
         }
 
+        int lastMax;
+
         void Start()
         {
             ResetHearts();
+            lastMax = MaxHearts;
+            GameSettings.Instance.Changed += OnSettingsChanged;
             if (screenFlash == null && screenFlashMaterial != null) CreateFlashQuad();
             if (screenFlash != null) screenFlash.enabled = false;
+        }
+
+        void OnDestroy()
+        {
+            if (GameSettings.Instance != null) GameSettings.Instance.Changed -= OnSettingsChanged;
+        }
+
+        // Al cambiar la dificultad se suman o se quitan los corazones extra del modo fácil (sin llegar a morir)
+        void OnSettingsChanged()
+        {
+            int max = MaxHearts;
+            if (max == lastMax) return;
+            if (!IsDead) Hearts = Mathf.Clamp(Hearts + (max - lastMax), 1, max);
+            lastMax = max;
+            Changed?.Invoke();
         }
 
         public void ResetHearts()

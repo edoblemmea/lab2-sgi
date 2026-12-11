@@ -34,14 +34,32 @@ namespace Espectros
         public event Action Changed;
 
         [Header("General")]
-        public Difficulty difficulty = Difficulty.Normal;
+        public Difficulty difficulty = Difficulty.Easy;
         [Tooltip("Muestra la mesh, los escondites y el estado de cada fantasma")]
         public bool debugMode = false;
 
         [Header("Dificultad (multiplicadores: fácil, normal, difícil)")]
-        public Vector3 ghostSpeedByDifficulty = new Vector3(0.75f, 1f, 1.3f);
-        public Vector3 hideTimeByDifficulty = new Vector3(1.4f, 1f, 0.7f);
-        public Vector3 roundTimeByDifficulty = new Vector3(1.3f, 1f, 0.8f);
+        public Vector3 ghostSpeedByDifficulty = new Vector3(0.65f, 1f, 1.3f);
+        public Vector3 hideTimeByDifficulty = new Vector3(1.6f, 1f, 0.7f);
+        public Vector3 roundTimeByDifficulty = new Vector3(1.6f, 1f, 0.8f);
+        [Tooltip("Multiplicador del número de fantasmas de cada tipo por ronda (se redondea hacia abajo, mínimo 1)")]
+        public Vector3 ghostCountByDifficulty = new Vector3(0.5f, 1f, 1f);
+        [Tooltip("Multiplicador del tiempo entre la aparición de un fantasma y el siguiente")]
+        public Vector3 spawnIntervalByDifficulty = new Vector3(1.5f, 1f, 1f);
+        [Tooltip("Multiplicador del daño de la linterna")]
+        public Vector3 flashlightDamageByDifficulty = new Vector3(1.75f, 1f, 1f);
+        [Tooltip("Multiplicador del gasto de batería de la linterna")]
+        public Vector3 batteryDrainByDifficulty = new Vector3(0.5f, 1f, 1f);
+        [Header("Solo en fácil")]
+        [Tooltip("Fantasmas a la vez como máximo en fácil")]
+        public int easyMaxAlive = 2;
+        [Tooltip("Corazones extra en fácil")]
+        public int easyExtraHearts = 2;
+        [Tooltip("En fácil, al acabarse el tiempo los fantasmas no entran en furia")]
+        public bool easyNoEnrage = true;
+        [Tooltip("Ayuda de puntería en fácil: ángulo (grados) y fuerza (0-1)")]
+        public float easyAimAssistAngle = 35f;
+        [Range(0f, 1f)] public float easyAimAssistStrength = 0.9f;
 
         [Header("Fantasmas")]
         [Tooltip("Distancia a la cabeza a la que el fantasma asusta (m)")]
@@ -264,10 +282,25 @@ namespace Espectros
         public float GhostSpeedMultiplier => ByDifficulty(ghostSpeedByDifficulty);
         public float HideTimeMultiplier => ByDifficulty(hideTimeByDifficulty);
         public float RoundTimeMultiplier => ByDifficulty(roundTimeByDifficulty);
+        public float SpawnIntervalMultiplier => ByDifficulty(spawnIntervalByDifficulty);
+        public float FlashlightDamage => flashlightDamagePerSecond * ByDifficulty(flashlightDamageByDifficulty);
+        public float BatteryDrainMultiplier => ByDifficulty(batteryDrainByDifficulty);
+        public bool IsEasy => difficulty == Difficulty.Easy;
+        public int MaxHearts => maxHearts + (IsEasy ? Mathf.Max(0, easyExtraHearts) : 0);
+        public bool EnrageEnabled => !(IsEasy && easyNoEnrage);
+        public float AimAssistAngle => IsEasy ? Mathf.Max(aimAssistAngle, easyAimAssistAngle) : aimAssistAngle;
+        public float AimAssistStrength => IsEasy ? Mathf.Max(aimAssistStrength, easyAimAssistStrength) : aimAssistStrength;
+        // Fantasmas de un tipo en la ronda según la dificultad (nunca baja a 0 si la ronda tenía alguno)
+        public int GhostCount(int baseCount)
+        {
+            if (baseCount <= 0) return 0;
+            return Mathf.Max(1, Mathf.FloorToInt(baseCount * ByDifficulty(ghostCountByDifficulty) + 0.001f));
+        }
+        public int MaxAlive(int baseMaxAlive) => IsEasy ? Mathf.Min(baseMaxAlive, Mathf.Max(1, easyMaxAlive)) : baseMaxAlive;
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 11;
+        const int CurrentVersion = 12;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -348,6 +381,15 @@ namespace Espectros
             {
                 // Cada estrella dorada devuelve un corazón (antes hacían falta 5)
                 starsPerHeart = 1;
+            }
+            if (settingsVersion < 12)
+            {
+                // Fácil más fácil: fantasmas más lentos, que tardan más en salir, y rondas más largas
+                ghostSpeedByDifficulty.x = 0.65f;
+                hideTimeByDifficulty.x = 1.6f;
+                roundTimeByDifficulty.x = 1.6f;
+                // Se empieza en fácil (se puede cambiar en el menú de la muñeca)
+                difficulty = Difficulty.Easy;
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);

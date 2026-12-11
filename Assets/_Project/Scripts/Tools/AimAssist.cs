@@ -34,7 +34,7 @@ namespace Espectros
         {
             var s = GameSettings.Instance;
             GhostController best = null;
-            float bestAngle = s.aimAssistAngle;
+            float bestAngle = s.AimAssistAngle;
             foreach (var g in GhostController.All)
             {
                 if (g == null || !g.IsAlive || (isTarget != null && !isTarget(g))) continue;
@@ -45,7 +45,7 @@ namespace Espectros
             }
             if (best == null) return dir;
             Vector3 toBest = (best.Center - origin).normalized;
-            return Vector3.Slerp(dir, toBest, s.aimAssistStrength).normalized;
+            return Vector3.Slerp(dir, toBest, s.AimAssistStrength).normalized;
         }
     }
 }

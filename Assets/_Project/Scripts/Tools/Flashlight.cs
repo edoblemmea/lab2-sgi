@@ -90,7 +90,7 @@ namespace Espectros
             }
 
             if (!IsOn) return;
-            Battery = Mathf.Max(0f, Battery - Time.deltaTime);
+            Battery = Mathf.Max(0f, Battery - Time.deltaTime * settings.BatteryDrainMultiplier);
             if (spotLight != null)
             {
                 spotLight.range = settings.flashlightRange;
@@ -108,7 +108,7 @@ namespace Espectros
             Vector3 fwd = transform.forward;
             float range = settings.flashlightRange;
             float cosHalf = Mathf.Cos(settings.flashlightAngle * 0.5f * Mathf.Deg2Rad);
-            float dmg = settings.flashlightDamagePerSecond * Time.deltaTime;
+            float dmg = settings.FlashlightDamage * Time.deltaTime;
             int mask = Layers.OccluderMask;
 
             var ghosts = GhostController.All;

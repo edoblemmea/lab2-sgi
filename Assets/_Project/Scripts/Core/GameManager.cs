@@ -126,7 +126,8 @@ namespace Espectros
                     if (TimeLeft <= 0f)
                     {
                         TimeLeft = 0f;
-                        SetState(GameState.Enraged); // +50 % de velocidad y sin esconderse
+                        // En fácil no hay furia: la ronda sigue sin límite de tiempo
+                        if (settings.EnrageEnabled) SetState(GameState.Enraged); // +50 % de velocidad y sin esconderse
                     }
                     break;
 
