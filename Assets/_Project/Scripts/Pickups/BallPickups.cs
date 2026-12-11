@@ -110,11 +110,15 @@ namespace Espectros
                     if (touch) { Grab(p, h); return; }
                 }
             }
+#if UNITY_EDITOR
+            // Solo en el editor sin manos: se coge acercando la cámara. En el casco no, porque al agacharse
+            // con las manos fuera de la vista la pelota se quedaba pegada a la cara.
             else if (held[2] == null)
             {
                 float dn = settings.starPickupDistanceNoHands;
                 if ((PlayerHead.Position - p.t.position).sqrMagnitude < dn * dn) Grab(p, 2);
             }
+#endif
         }
 
         void Grab(Pickup p, int who)
@@ -133,8 +137,15 @@ namespace Espectros
         {
             if (p.heldBy == 2)
             {
+#if !UNITY_EDITOR
+                // En el casco nunca debería pasar: si pasa, la pelota se suelta donde está
+                Vector3 at = p.t.position;
+                Hide(p);
+                Drop(at);
+#else
                 var head = PlayerHead.Transform;
                 if (head != null) p.t.position = head.position + head.forward * 0.35f + head.right * 0.12f - head.up * 0.15f;
+#endif
                 return;
             }
             var side = (HandSide)p.heldBy;
