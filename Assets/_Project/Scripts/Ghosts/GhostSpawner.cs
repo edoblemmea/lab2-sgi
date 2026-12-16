@@ -89,7 +89,7 @@ namespace Espectros
         IEnumerator WaitNext(RoundConfig cfg)
         {
             var s = GameSettings.Instance;
-            float wait = cfg.spawnInterval * s.SpawnIntervalMultiplier;
+            float wait = Mathf.Min(cfg.spawnInterval * s.SpawnIntervalMultiplier, s.maxSpawnInterval);
             float t = 0f;
             while (t < wait)
             {

@@ -49,7 +49,7 @@ namespace Espectros
         [Tooltip("Multiplicador del daño de la linterna")]
         public Vector3 flashlightDamageByDifficulty = new Vector3(1.75f, 1f, 1f);
         [Tooltip("Multiplicador del gasto de batería de la linterna")]
-        public Vector3 batteryDrainByDifficulty = new Vector3(0.5f, 1f, 1f);
+        public Vector3 batteryDrainByDifficulty = new Vector3(1f, 1f, 1.2f);
         [Header("Solo en fácil")]
         [Tooltip("Fantasmas a la vez como máximo en fácil")]
         public int easyMaxAlive = 2;
@@ -101,7 +101,7 @@ namespace Espectros
         [Tooltip("La linterna sigue encendida este tiempo después de perder el gesto (por si el reconocimiento parpadea) (s)")]
         public float flashlightOffDelay = 0.3f;
         [Tooltip("Batería máxima (segundos de luz)")]
-        public float flashlightBattery = 40f;
+        public float flashlightBattery = 30f;
         public float flashlightIntensity = 3f;
         public Color flashlightColor = new Color(1f, 0.95f, 0.8f);
 
@@ -121,6 +121,13 @@ namespace Espectros
         public bool spawnNextWhenEmpty = true;
         [Tooltip("Espera antes de que salga el siguiente cuando no queda ninguno vivo (s)")]
         public float emptySpawnDelay = 0.8f;
+
+        [Tooltip("Tiempo máximo entre la aparición de un fantasma y el siguiente (s), aunque la ronda pida más")]
+        public float maxSpawnInterval = 3f;
+        [Tooltip("Probabilidad de que un fantasma salga de una pared que está delante de la jugadora (para que se vea llegar)")]
+        [Range(0f, 1f)] public float entryInFrontChance = 0.7f;
+        [Tooltip("Preferencia por esconderse detrás o debajo de los muebles en vez de en las paredes (m de ventaja)")]
+        public float furnitureSpotBonus = 3f;
 
         [Header("Jefe final")]
         [Tooltip("En la ronda del jefe solo sale el jefe (los demás fantasmas de esa ronda no aparecen)")]
@@ -340,7 +347,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 14;
+        const int CurrentVersion = 15;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -446,6 +453,12 @@ namespace Espectros
                 tutorialStepTimeout = 12f;
                 hideTimeByDifficulty = new Vector3(1f, 0.8f, 0.6f);
                 spawnIntervalByDifficulty = new Vector3(0.6f, 0.6f, 0.5f);
+            }
+            if (settingsVersion < 15)
+            {
+                // Con el modo fácil más fácil, la linterna se gasta antes (30 s y a ritmo normal también en fácil)
+                flashlightBattery = 30f;
+                batteryDrainByDifficulty = new Vector3(1f, 1f, 1.2f);
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);

@@ -370,6 +370,7 @@ namespace Espectros
                 return;
             }
             Reveal(revealSeconds);
+            radius *= Mathf.Max(1f, transform.localScale.x); // en el jefe (más grande) las manchas también lo son
             int i = paintNext;
             paintNext = (paintNext + 1) % MaxPaint;
             paintCount = Mathf.Min(MaxPaint, paintCount + 1);

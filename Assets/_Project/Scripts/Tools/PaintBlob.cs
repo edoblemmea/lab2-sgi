@@ -96,7 +96,13 @@ namespace Espectros
             {
                 if (g == null || !g.IsAlive || (g.NeedsBucket && !bucket)) continue;
                 if ((g.Center - hit.point).sqrMagnitude <= rr * rr)
-                    g.Reveal(bucket ? s.bucketRevealTime : s.paintRevealTime);
+                {
+                    // Además de revelarlo, le deja una mancha en el lado del impacto (si no, se veía sin pintura)
+                    Vector3 toHit = hit.point - g.Center;
+                    Vector3 onGhost = g.Center + (toHit.sqrMagnitude > 0.0001f ? toHit.normalized : Vector3.up) * 0.15f * g.transform.localScale.x;
+                    g.AddPaint(color, onGhost, s.paintOnGhostRadius * (bucket ? 2.5f : 1.5f),
+                               bucket ? s.bucketRevealTime : s.paintRevealTime, bucket);
+                }
             }
 
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.GhostDie, hit.point, 0.4f, 1.6f);

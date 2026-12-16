@@ -244,6 +244,9 @@ namespace Espectros
                 if (s.Reserved || (requireHidden && !s.hidden)) continue;
                 if (filter != null && !filter(s)) continue;
                 float score = (s.position - near).magnitude + UnityEngine.Random.value * 1.5f;
+                // Mejor detrás o debajo de un mueble que dentro de una pared (si no, casi siempre ganaban las paredes,
+                // que es por donde entran los fantasmas)
+                if (s.kind == SpotKind.BehindFurniture || s.kind == SpotKind.UnderTable) score -= settings.furnitureSpotBonus;
                 if (score < bestScore) { bestScore = score; best = s; }
             }
 
@@ -274,6 +277,15 @@ namespace Espectros
         // Puntos de pared: los usa el spawner para hacer entrar a los fantasmas
         public HidingSpot RandomWallSpot()
         {
+            // Casi siempre una pared que está delante de la jugadora, para que vea salir al fantasma
+            if (UnityEngine.Random.value < settings.entryInFrontChance)
+            {
+                Vector3 head = PlayerHead.Position;
+                Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up).normalized;
+                var front = spots.FindAll(s => s.kind == SpotKind.InWall
+                    && Vector3.Dot(Vector3.ProjectOnPlane(s.position - head, Vector3.up).normalized, fwd) > 0.4f);
+                if (front.Count > 0) return front[UnityEngine.Random.Range(0, front.Count)];
+            }
             var walls = spots.FindAll(s => s.kind == SpotKind.InWall);
             return walls.Count > 0 ? walls[UnityEngine.Random.Range(0, walls.Count)] : null;
         }
