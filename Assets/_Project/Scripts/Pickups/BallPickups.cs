@@ -19,6 +19,8 @@ namespace Espectros
         [SerializeField] float ballSize = 0.08f;
         [Tooltip("Modelo del cubo de pintura (si falta, se usa un cilindro)")]
         [SerializeField] GameObject bucketPrefab;
+        [Tooltip("Textura del cubo (si falta, se intenta sacar del material del modelo)")]
+        [SerializeField] Texture bucketTexture;
 
         class Pickup
         {
@@ -252,7 +254,13 @@ namespace Espectros
                 if (kind != PickupKind.Bucket) go.transform.localScale = Vector3.one * Size(kind);
                 foreach (var r in go.GetComponentsInChildren<Renderer>())
                 {
-                    // El modelo del cubo usa un material del pipeline antiguo (se vería rosa): se usa el de la pelota
+                    if (kind == PickupKind.Bucket)
+                    {
+                        // El modelo del cubo usa un material del pipeline antiguo (en URP se vería rosa):
+                        // se hace uno de URP con su textura original, en todas las ranuras de material
+                        r.sharedMaterials = BucketMaterials(r);
+                        continue;
+                    }
                     if (ballMaterial != null) r.sharedMaterial = ballMaterial;
                     if (kind != PickupKind.Ball)
                     {
@@ -267,6 +275,25 @@ namespace Espectros
                 pickups.Add(p);
             }
             return p;
+        }
+
+        Material bucketMat;
+        Material[] BucketMaterials(Renderer r)
+        {
+            if (bucketMat == null && ballMaterial != null)
+            {
+                Texture tex = bucketTexture;
+                if (tex == null)
+                    foreach (var m in r.sharedMaterials)
+                        if (m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null) { tex = m.GetTexture("_MainTex"); break; }
+                bucketMat = new Material(ballMaterial) { name = "M_Bucket (runtime)" };
+                if (bucketMat.HasProperty("_BaseColor")) bucketMat.SetColor("_BaseColor", tex != null ? Color.white : new Color(0.75f, 0.75f, 0.8f));
+                if (tex != null && bucketMat.HasProperty("_BaseMap")) bucketMat.SetTexture("_BaseMap", tex);
+                Debug.Log($"[Espectros] Cubo de pintura: material URP {(tex != null ? "con su textura" : "sin textura (gris)")}");
+            }
+            var mats = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+            for (int i = 0; i < mats.Length; i++) mats[i] = bucketMat;
+            return mats;
         }
 
         float Size(PickupKind k) => k == PickupKind.BigBall ? settings.bigBallSize : k == PickupKind.Bucket ? settings.bucketSize : ballSize;

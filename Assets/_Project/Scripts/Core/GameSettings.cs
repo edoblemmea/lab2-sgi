@@ -124,8 +124,8 @@ namespace Espectros
 
         [Tooltip("Tiempo máximo entre la aparición de un fantasma y el siguiente (s), aunque la ronda pida más")]
         public float maxSpawnInterval = 3f;
-        [Tooltip("Probabilidad de que un fantasma salga de una pared que está delante de la jugadora (para que se vea llegar)")]
-        [Range(0f, 1f)] public float entryInFrontChance = 0.7f;
+        [Tooltip("Probabilidad de que un fantasma salga de dentro de un mueble (si no, sale de una pared cualquiera o de la tele)")]
+        [Range(0f, 1f)] public float furnitureEntryChance = 0.4f;
         [Tooltip("Preferencia por esconderse detrás o debajo de los muebles en vez de en las paredes (m de ventaja)")]
         public float furnitureSpotBonus = 3f;
 

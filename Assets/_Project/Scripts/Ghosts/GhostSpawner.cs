@@ -149,7 +149,20 @@ namespace Espectros
                 return;
             }
 
-            // 2) Desde dentro de una pared
+            // 2) Desde dentro de un mueble: sale por encima de él hacia la habitación
+            var furniture = new List<FurnitureInfo>();
+            foreach (var f in FurnitureInfo.All) if (f != null && f.kind != FurnitureKind.Screen) furniture.Add(f);
+            if (furniture.Count > 0 && UnityEngine.Random.value < GameSettings.Instance.furnitureEntryChance)
+            {
+                var f = furniture[UnityEngine.Random.Range(0, furniture.Count)];
+                entry = f.Center;
+                Vector3 toRoom = Vector3.ProjectOnPlane(head - entry, Vector3.up).normalized;
+                exit = entry + toRoom * (Mathf.Max(f.HalfExtents.x, f.HalfExtents.z) + 0.3f);
+                exit.y = f.Top + 0.25f;
+                return;
+            }
+
+            // 3) Desde dentro de una pared cualquiera
             var wall = HidingSpotFinder.Instance != null ? HidingSpotFinder.Instance.RandomWallSpot() : null;
             if (wall != null)
             {
@@ -158,7 +171,7 @@ namespace Espectros
                 return;
             }
 
-            // 3) Alrededor de la jugadora
+            // 4) Alrededor de la jugadora
             float a = UnityEngine.Random.value * Mathf.PI * 2f;
             Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
             entry = head + dir * 2.5f + Vector3.down * 0.3f;

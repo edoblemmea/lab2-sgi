@@ -167,6 +167,7 @@ namespace Espectros.EditorTools
             Set(pickups, "ballMaterial", a.ball);
             // Cubo de pintura del jefe (paquete Low Poly Casual Bucket); si no está, se usa un cilindro
             Set(pickups, "bucketPrefab", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Low Poly Casual Bucket/Objects/Prefabs/Bucket.prefab"));
+            Set(pickups, "bucketTexture", AssetDatabase.LoadAssetAtPath<Texture>("Assets/Low Poly Casual Bucket/Objects/Textures/bucket.png"));
             var held = GetOrAdd<HeldProjectileView>(sys);
             Set(held, "ballMaterial", a.ball);
             Set(held, "paintMaterial", a.paint);
