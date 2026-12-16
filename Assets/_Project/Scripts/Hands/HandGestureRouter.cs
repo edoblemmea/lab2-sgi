@@ -83,7 +83,7 @@ namespace Espectros
         {
             var side = (HandSide)h;
             int i = histNext[h];
-            velHistory[h, i] = tracker.PalmVelocity(side);
+            velHistory[h, i] = RelVelocity(side);
             posHistory[h, i] = tracker.PalmPose(side).position;
             histTime[h, i] = Time.time;
             histNext[h] = (i + 1) % HistorySize;
@@ -121,6 +121,39 @@ namespace Espectros
         void Awake()
         {
             if (tracker == null) tracker = FindAnyObjectByType<HandTracker>();
+        }
+
+        void Start()
+        {
+            // El texto de los gestos detectados solo se ve en el tutorial (o en depuración), debajo de las instrucciones
+            if (debugText != null)
+            {
+                debugText.text = "";
+                debugText.transform.localPosition = new Vector3(0f, -0.34f, 0.6f);
+                debugText.fontSize = 0.26f;
+                debugText.color = new Color(0.75f, 0.72f, 0.9f, 0.9f);
+            }
+        }
+
+        // Velocidad de la cabeza (suavizada): se resta a la de las manos para que andar no cuente como lanzar
+        Vector3 headVel, lastHeadPos;
+        bool hasHeadPos;
+        void UpdateHeadVelocity()
+        {
+            Vector3 p = PlayerHead.Position;
+            if (hasHeadPos && Time.deltaTime > 0f)
+                headVel = Vector3.Lerp(headVel, (p - lastHeadPos) / Time.deltaTime, 0.3f);
+            lastHeadPos = p;
+            hasHeadPos = true;
+        }
+        Vector3 RelVelocity(HandSide side) => tracker.PalmVelocity(side) - headVel;
+
+        void UpdateDebugTextVisibility()
+        {
+            if (debugText == null) return;
+            var gm = GameManager.Instance;
+            bool show = GameSettings.Instance.debugMode || (gm != null && gm.State == GameState.Tutorial);
+            if (debugText.gameObject.activeSelf != show) debugText.gameObject.SetActive(show);
         }
 
         // ---- Métodos para los eventos de HandShapeDetector ----
@@ -167,6 +200,12 @@ namespace Espectros
             // Las dos manos juntas delante (no un brazo cada uno por su lado)
             Vector3 pl = tracker.PalmPose(HandSide.Left).position, pr = tracker.PalmPose(HandSide.Right).position;
             if ((pl - pr).magnitude > 0.6f) return;
+            // Empujar de verdad: las dos palmas mirando hacia delante y los brazos estirados delante de la cabeza
+            // (si no, coger algo, recolocarse o andar con las manos delante lanzaba pintura sin querer)
+            if (Vector3.Dot(tracker.PalmNormal(HandSide.Left), fwd) < s.paintPalmForwardDot
+                || Vector3.Dot(tracker.PalmNormal(HandSide.Right), fwd) < s.paintPalmForwardDot) return;
+            Vector3 head = PlayerHead.Position;
+            if (Vector3.Dot(pl - head, fwd) < s.paintMinReach || Vector3.Dot(pr - head, fwd) < s.paintMinReach) return;
 
             nextTwoHandPaint = Time.time + s.paintTwoHandCooldown;
             FlashlightBlockedByPaint = true;
@@ -192,7 +231,7 @@ namespace Espectros
                 && CanMotionThrow(h)
                 && (holdsBall || !(h == 1 && FlashlightActive))  // la derecha no lanza con la linterna encendida
                 && (holdsBall || !(h == 0 && WristMenu.IsOpen)); // la izquierda no lanza con el menú abierto
-            Vector3 v = tracker.PalmVelocity(side);
+            Vector3 v = RelVelocity(side);
             float speed = v.magnitude;
             Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up).normalized;
             bool forward = speed > 0.01f && Vector3.Dot(v / speed, fwd) >= s.motionForwardDot;
@@ -255,6 +294,8 @@ namespace Espectros
         {
             if (tracker == null) return;
             var s = GameSettings.Instance;
+            UpdateHeadVelocity();
+            UpdateDebugTextVisibility();
             if (FlashlightBlockedByPaint && !FlashlightActive && Time.time >= paintBlockMinUntil) FlashlightBlockedByPaint = false;
 
             for (int h = 0; h < 2; h++)
@@ -386,7 +427,7 @@ namespace Espectros
         void Show(string msg)
         {
             Debug.Log("[Espectros] Gesto: " + msg);
-            if (debugText != null) debugText.text = msg;
+            if (debugText != null) debugText.text = "<size=75%>GESTO DETECTADO</size>\n" + msg;
         }
     }
 }

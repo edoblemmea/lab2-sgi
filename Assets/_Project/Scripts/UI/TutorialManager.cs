@@ -118,12 +118,16 @@ namespace Espectros
         // Mismo formato para todas las instrucciones: título en una línea y una frase corta debajo
         public static string Format(string title, string text, string editorKey = null, string counter = null)
         {
-            string head = counter != null ? $"<size=125%>{title}</size>  <size=70%>{counter}</size>" : $"<size=125%>{title}</size>";
-            string body = text;
+            // Tarjeta: paso en pequeño, título grande en verde ectoplasma y la frase en blanco, sobre fondo oscuro
+            const string bg = "<mark=#0c0816c8 padding=\"40,40,14,14\">";
+            string s = "";
+            if (counter != null) s += $"{bg}<size=55%><color=#a9a3c9>PASO {counter}</color></size></mark>\n";
+            s += $"{bg}<size=120%><color=#8dff9a>{title}</color></size></mark>\n";
+            s += $"{bg}<size=85%><color=#ffffff>{text}</color></size></mark>";
 #if UNITY_EDITOR
-            if (!string.IsNullOrEmpty(editorKey)) body += $"\n<size=65%>(editor: {editorKey})</size>";
+            if (!string.IsNullOrEmpty(editorKey)) s += $"\n<size=50%><color=#a9a3c9>(editor: {editorKey})</color></size>";
 #endif
-            return head + "\n" + body;
+            return s;
         }
 
         void Show(string text, float seconds)

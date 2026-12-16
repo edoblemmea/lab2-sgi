@@ -183,6 +183,10 @@ namespace Espectros
         public float paintTwoHandSpeed = 1.2f;
         [Tooltip("Pintura con las dos manos: tiempo mínimo entre dos lanzamientos (s)")]
         public float paintTwoHandCooldown = 0.8f;
+        [Tooltip("Pintura con dos manos: las palmas tienen que mirar hacia delante (producto escalar mínimo con la mirada)")]
+        public float paintPalmForwardDot = 0.3f;
+        [Tooltip("Pintura con dos manos: las manos tienen que acabar al menos a esta distancia por delante de la cabeza (m)")]
+        public float paintMinReach = 0.25f;
         [Tooltip("Después de lanzar pintura con las dos manos, la linterna se apaga y no se vuelve a encender hasta " +
                  "bajar la mano derecha y repetir el gesto (y como mínimo este tiempo, s). Así la pintura no revela y mata a la vez.")]
         public float paintFlashlightBlockTime = 0.6f;

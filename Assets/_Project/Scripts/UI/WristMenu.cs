@@ -49,8 +49,50 @@ namespace Espectros
             if (ammoButton != null) ammoButton.onClick.AddListener(OnAmmo);
             buttons = new[] { ammoButton, restartButton, difficultyButton, debugButton };
             settings.Changed += RefreshLabels;
+            ApplyStyle();
             RefreshLabels();
             SetOpen(false);
+        }
+
+        // Aspecto del menú (se aplica al arrancar, así no hace falta volver a montar la escena):
+        // fondo oscuro morado con borde verde ectoplasma y botones oscuros que se iluminan en verde al tocarlos
+        static readonly Color Ecto = new Color(0.55f, 1f, 0.6f, 1f);
+        void ApplyStyle()
+        {
+            if (panel == null) return;
+            var bg = panel.transform.Find("Background");
+            if (bg != null && bg.TryGetComponent<Image>(out var bgImg))
+            {
+                bgImg.color = new Color(0.07f, 0.045f, 0.12f, 0.94f);
+                if (!bg.TryGetComponent<Outline>(out var o)) o = bg.gameObject.AddComponent<Outline>();
+                o.effectColor = new Color(Ecto.r, Ecto.g, Ecto.b, 0.85f);
+                o.effectDistance = new Vector2(2.5f, -2.5f);
+            }
+            var title = panel.transform.Find("Title");
+            if (title != null && title.TryGetComponent<TMP_Text>(out var tt))
+            {
+                tt.text = "ESPECTROS";
+                tt.color = Ecto;
+                tt.characterSpacing = 6f;
+            }
+            foreach (var b in new[] { ammoButton, restartButton, difficultyButton, debugButton })
+            {
+                if (b == null) continue;
+                if (b.targetGraphic is Image img) img.color = Color.white; // el color lo pone el ColorBlock
+                var c = b.colors;
+                c.normalColor = new Color(0.17f, 0.12f, 0.27f, 1f);
+                c.highlightedColor = new Color(0.26f, 0.5f, 0.32f, 1f);
+                c.selectedColor = c.normalColor;
+                c.pressedColor = Ecto;
+                c.colorMultiplier = 1f;
+                c.fadeDuration = 0.08f;
+                b.colors = c;
+                if (!b.TryGetComponent<Outline>(out var o)) o = b.gameObject.AddComponent<Outline>();
+                o.effectColor = new Color(Ecto.r, Ecto.g, Ecto.b, 0.35f);
+                o.effectDistance = new Vector2(1.5f, -1.5f);
+                var label = b.GetComponentInChildren<TMP_Text>();
+                if (label != null) label.color = new Color(0.93f, 0.95f, 1f, 1f);
+            }
         }
 
         void OnDestroy()
@@ -71,8 +113,8 @@ namespace Espectros
         void RefreshLabels()
         {
             string[] names = { "Fácil", "Normal", "Difícil" };
-            if (difficultyLabel != null) difficultyLabel.text = "Dificultad: " + names[(int)settings.difficulty];
-            if (debugLabel != null) debugLabel.text = "Depuración: " + (settings.debugMode ? "ON" : "OFF");
+            if (difficultyLabel != null) difficultyLabel.text = $"Dificultad: <color=#8dff9a>{names[(int)settings.difficulty]}</color>";
+            if (debugLabel != null) debugLabel.text = "Depuración: " + (settings.debugMode ? "<color=#8dff9a>ON</color>" : "<color=#8a84a8>OFF</color>");
             if (ammoLabel != null) ammoLabel.text = "Borrar manchas";
         }
 

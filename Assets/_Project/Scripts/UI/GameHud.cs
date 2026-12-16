@@ -78,28 +78,49 @@ namespace Espectros
 
             if (gm.State == GameState.Tutorial)
             {
-                statusText.text = "Tutorial";
+                statusText.text = Panel($"<color={Accent}>TUTORIAL</color>");
                 return;
             }
 
             int t = Mathf.CeilToInt(Mathf.Max(0f, gm.TimeLeft));
-            string time = gm.IsEnraged ? "<color=#ff4040>FURIA</color>"
-                        : t <= 0 && !GameSettings.Instance.EnrageEnabled ? "Sin límite"
+            string time = gm.IsEnraged ? "<color=#ff4a5a>¡FURIA!</color>"
+                        : t <= 0 && !GameSettings.Instance.EnrageEnabled ? $"<color={Label}>SIN LÍMITE</color>"
+                        : t <= 10 ? $"<color=#ff6a5a>{t / 60}:{t % 60:00}</color>"
                         : $"{t / 60}:{t % 60:00}";
-            string hearts = health != null ? $"<color=#ff5060>Vidas: {Mathf.Max(0, health.Hearts)}</color>" : "";
+            string hearts = health != null
+                ? $"<color={Label}>VIDAS</color> <color=#ff6b8a>{Mathf.Max(0, health.Hearts)}</color><color={Label}>/{health.MaxHearts}</color>" : "";
             int ghosts = spawner != null ? spawner.RemainingCount : 0;
-            string battery = flashlight != null ? $"{flashlight.BatteryFraction * 100f:0}%" : "-";
+            float bat = flashlight != null ? flashlight.BatteryFraction : 0f;
             int balls = BallThrower.Instance != null ? BallThrower.Instance.Balls : 0;
             var pickups = BallPickups.Instance;
             bool pickupMode = GameSettings.Instance.throwMode == ThrowMode.Pickup && pickups != null;
             var sonar = Sonar.Instance;
-            string sonarText = sonar == null ? "-" : sonar.IsReady ? "<color=#60e0ff>listo</color>" : $"{sonar.CooldownLeft:0}s";
+            string sonarText = sonar == null ? "-" : sonar.IsReady ? "<color=#6fe6ff>LISTO</color>" : $"{sonar.CooldownLeft:0}s";
+            string ballText = pickupMode
+                ? (pickups.IsHoldingAny ? $"<color=#ffb060>{HeldName(pickups).ToUpper()}</color>" : Item("PELOTAS", pickups.OnFurniture.ToString()))
+                : Item("PELOTAS", balls.ToString());
 
-            statusText.text = $"Ronda {gm.RoundIndex + 1}/{gm.RoundCount}   {time}   {hearts}   Puntos: {Score}\n" +
-                              $"Fantasmas: {ghosts}   Linterna: {battery}   " +
-                              (pickupMode ? (pickups.IsHoldingAny ? $"<color=#ffb060>{HeldName(pickups)} en la mano</color>" : $"Pelotas: {pickups.OnFurniture}")
-                                          : $"Pelotas: {balls}") +
-                              $"   Estrellas: {StarWallet.Stars}   Sonar: {sonarText}";
+            // Línea principal grande y debajo una más pequeña con el resto, sobre un fondo oscuro translúcido
+            string top = $"<color={Accent}>RONDA {gm.RoundIndex + 1}/{gm.RoundCount}</color>{Sep}{time}{Sep}{hearts}{Sep}<color=#ffd86b>{Score}</color> <color={Label}>PTS</color>";
+            string bottom = $"<size=72%>{Item("FANTASMAS", ghosts.ToString())}{Sep}<color={Label}>LINTERNA</color> {Bar(bat)}{Sep}{ballText}" +
+                            $"{Sep}{Item("ESTRELLAS", StarWallet.Stars.ToString())}{Sep}<color={Label}>SONAR</color> {sonarText}</size>";
+            statusText.text = Panel(top) + "\n" + Panel(bottom);
+        }
+
+        // ---- Estilo del marcador ----
+        const string Accent = "#8dff9a";   // verde ectoplasma
+        const string Label = "#a9a3c9";    // lila apagado para las etiquetas
+        const string Sep = "<color=#6b6488>   ·   </color>";
+
+        static string Panel(string text) => $"<mark=#0c0816b8 padding=\"24,24,8,8\">{text}</mark>";
+        static string Item(string label, string value) => $"<color={Label}>{label}</color> {value}";
+
+        // Barra de batería con 10 rayitas: verde, amarilla o roja según lo que quede
+        static string Bar(float f)
+        {
+            int n = Mathf.Clamp(Mathf.RoundToInt(f * 10f), 0, 10);
+            string c = f > 0.5f ? "#8dff9a" : f > 0.2f ? "#ffd86b" : "#ff5a5a";
+            return $"<color={c}>{new string('|', n)}</color><color=#3d3854>{new string('|', 10 - n)}</color>";
         }
 
         static string HeldName(BallPickups p)
