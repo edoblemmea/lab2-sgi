@@ -18,8 +18,22 @@ MonoBehaviour:
   health: 1.5
   weakness: 0
   size: 0.45
-  hint: "Fantasma blanco: ilum\xEDnalo con la linterna (palma derecha hacia delante)"
+  hint: "FANTASMA BLANCO|Ilum\xEDnalo con la linterna"
   prefab: {fileID: 0}
+  approachSpeedMultiplier: 1
+  zigzagAmplitude: 0
+  zigzagFrequency: 4
+  dodgeChance: 0
+  hideTimeMultiplier: 1
+  peekTimeMultiplier: 1
+  giggles: 0
+  isBoss: 0
+  bossPhases: []
+  bossPhaseDuration: 10
+  bossSegments: 3
+  bossSplitCount: 2
+  bossSegmentHealth: 3
+  bossBonus: 1000
   appearSound: {fileID: 0}
   scareSound: {fileID: 0}
   hurtSound: {fileID: 0}

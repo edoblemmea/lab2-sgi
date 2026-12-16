@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10addb4a846544abb5310089c4d04766, type: 3}
+  m_Name: GT_Boss
+  m_EditorClassIdentifier: Assembly-CSharp::Espectros.GhostType
+  displayName: Jefe
+  color: {r: 0.85, g: 0.25, b: 0.35, a: 1}
+  speed: 0.5
+  health: 1.5
+  weakness: 0
+  size: 0.9
+  hint: "\xA1EL JEFE!|Linterna, luego pelota grande y al final cubo de pintura y
+    linterna"
+  prefab: {fileID: 0}
+  approachSpeedMultiplier: 1.2
+  zigzagAmplitude: 0
+  zigzagFrequency: 4
+  dodgeChance: 0
+  hideTimeMultiplier: 0.4
+  peekTimeMultiplier: 1
+  giggles: 0
+  isBoss: 1
+  bossPhases:
+  - {fileID: 11400000, guid: cd7eedcd630edba498f050c0be87acb4, type: 2}
+  - {fileID: 11400000, guid: 7ab53874862e22a47b55c2174d0fd5fb, type: 2}
+  - {fileID: 11400000, guid: 8764b1d0a1202e54b95d5f53a88fde8c, type: 2}
+  bossPhaseDuration: 10
+  bossSegments: 3
+  bossSplitCount: 2
+  bossSegmentHealth: 3
+  bossBonus: 1000
+  appearSound: {fileID: 0}
+  scareSound: {fileID: 0}
+  hurtSound: {fileID: 0}
+  dieSound: {fileID: 0}

@@ -18,9 +18,22 @@ MonoBehaviour:
   health: 1
   weakness: 1
   size: 0.38
-  hint: "\xA1Fantasma travieso! La luz solo lo espanta: dale con la pelota (pu\xF1o
-    y lanzar). Si rebota antes en la habitaci\xF3n, \xA1carambola!"
+  hint: "FANTASMA TRAVIESO|La luz no le basta: l\xE1nzale una pelota"
   prefab: {fileID: 0}
+  approachSpeedMultiplier: 2.2
+  zigzagAmplitude: 0.25
+  zigzagFrequency: 1.6
+  dodgeChance: 0.35
+  hideTimeMultiplier: 0.5
+  peekTimeMultiplier: 0.6
+  giggles: 1
+  isBoss: 0
+  bossPhases: []
+  bossPhaseDuration: 10
+  bossSegments: 3
+  bossSplitCount: 2
+  bossSegmentHealth: 3
+  bossBonus: 1000
   appearSound: {fileID: 0}
   scareSound: {fileID: 0}
   hurtSound: {fileID: 0}
