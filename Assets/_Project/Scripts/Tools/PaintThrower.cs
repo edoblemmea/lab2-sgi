@@ -69,7 +69,7 @@ namespace Espectros
             Vector3 dir = settings.UsesCrosshair
                 ? AimAssist.GazeDirection(origin, target)
                 : AimAssist.ThrowDirection(origin, velocity, target);
-            Throw(origin, dir * speed);
+            Throw(origin, Ballistic(origin, dir, speed));
         }
 
         void Update()
@@ -112,11 +112,25 @@ namespace Espectros
                 ? AimAssist.GazeDirection(origin, target)
                 : AimAssist.ThrowDirection(origin, handVelocity, target);
             var blob = pool.Count > 0 ? pool.Dequeue() : Instantiate(blobPrefab);
-            blob.Launch(this, origin + dir * 0.1f, dir * speed, settings.bucketColor, true);
+            blob.Launch(this, origin + dir * 0.1f, Ballistic(origin, dir, speed), settings.bucketColor, true);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Throw, origin, 0.8f, 0.8f);
             Debug.Log($"[Espectros] Cubo de pintura lanzado a {speed:0.0} m/s");
             Thrown?.Invoke();
             return true;
+        }
+
+        // Velocidad de salida para que la gota llegue a lo que hay en la dirección de la mira: se le suma
+        // la velocidad hacia arriba que va a perder por la gravedad durante el vuelo
+        Vector3 Ballistic(Vector3 origin, Vector3 dir, float speed)
+        {
+            Vector3 v = dir * speed;
+            if (!settings.paintCompensateDrop || speed <= 0.01f) return v;
+            float dist = 4f;
+            if (Physics.Raycast(origin, dir, out var hit, 8f, Layers.OccluderMask | Layers.GhostMask, QueryTriggerInteraction.Collide))
+                dist = Mathf.Max(0.3f, hit.distance);
+            float t = dist / speed;
+            float g = -Physics.gravity.y * settings.paintGravityScale;
+            return v + Vector3.up * (0.5f * g * t);
         }
 
         public void Return(PaintBlob b) => pool.Enqueue(b);

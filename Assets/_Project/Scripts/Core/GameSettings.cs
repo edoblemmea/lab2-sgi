@@ -118,6 +118,8 @@ namespace Espectros
         public float liquidSurfaceOffset = 0.01f;
 
         [Header("Jefe final")]
+        [Tooltip("En la ronda del jefe solo sale el jefe (los demás fantasmas de esa ronda no aparecen)")]
+        public bool lastRoundBossOnly = true;
         [Tooltip("El jefe va por fases: primero linterna, luego travieso (pelota grande) y al final invisible (cubo de " +
                  "pintura y linterna). Al derrotar cada fase crece. Desactivado: cambia de tipo cada pocos segundos y se divide.")]
         public bool bossByPhases = true;
@@ -180,8 +182,12 @@ namespace Espectros
                  "bajar la mano derecha y repetir el gesto (y como mínimo este tiempo, s). Así la pintura no revela y mata a la vez.")]
         public float paintFlashlightBlockTime = 0.6f;
         public float paintThrowMultiplier = 1.4f;
-        public float paintMinSpeed = 3f;
-        public float paintMaxSpeed = 8f;
+        public float paintMinSpeed = 5f;
+        public float paintMaxSpeed = 9f;
+        [Tooltip("Gravedad de la pintura (× la real). Menos = cae menos")]
+        [Range(0f, 1f)] public float paintGravityScale = 0.35f;
+        [Tooltip("Apuntar la pintura un poco hacia arriba para compensar la caída y que llegue a la mira")]
+        public bool paintCompensateDrop = true;
         [Tooltip("Tiempo mínimo entre dos lanzamientos (s)")]
         public float paintCooldown = 0.4f;
         [Tooltip("Radio de la mancha (m)")]
@@ -325,7 +331,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 12;
+        const int CurrentVersion = 13;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -406,6 +412,12 @@ namespace Espectros
             {
                 // Cada estrella dorada devuelve un corazón (antes hacían falta 5)
                 starsPerHeart = 1;
+            }
+            if (settingsVersion < 13)
+            {
+                // La pintura sale más rápida (antes caía mucho antes de llegar al fantasma)
+                paintMinSpeed = 5f;
+                paintMaxSpeed = 9f;
             }
             if (settingsVersion < 12)
             {

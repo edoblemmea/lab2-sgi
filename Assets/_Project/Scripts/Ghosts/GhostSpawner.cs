@@ -40,8 +40,10 @@ namespace Espectros
         public void StartRound(RoundConfig cfg)
         {
             Clear();
+            // Ronda del jefe: si está activado, solo sale el jefe (la partida se hace más corta)
+            bool bossOnly = GameSettings.Instance.lastRoundBossOnly && cfg.ghosts.Exists(x => x.type != null && x.type.isBoss);
             foreach (var e in cfg.ghosts)
-                if (e.type != null)
+                if (e.type != null && (!bossOnly || e.type.isBoss))
                     for (int i = 0, n = GameSettings.Instance.GhostCount(e.count); i < n; i++)
                         (e.spawnAfterOthers ? lateQueue : queue).Add(e.type);
             Debug.Log($"[Espectros] Ronda con {queue.Count + lateQueue.Count} fantasmas (dificultad {GameSettings.Instance.difficulty})");

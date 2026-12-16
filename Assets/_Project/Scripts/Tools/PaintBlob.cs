@@ -44,11 +44,11 @@ namespace Espectros
             if (Time.time > despawnAt) { Finish(); return; }
 
             float dt = Time.deltaTime;
-            velocity += Physics.gravity * dt;
+            var s = GameSettings.Instance;
+            velocity += Physics.gravity * (s.paintGravityScale * dt);
             Vector3 step = velocity * dt;
             float dist = step.magnitude;
             Vector3 pos = transform.position;
-            var s = GameSettings.Instance;
 
             // ¿Ha tocado a un fantasma? (sus colliders son triggers en la capa Ghost)
             if (dist > 0f && Physics.SphereCast(pos, bucket ? 0.2f : 0.05f, step / dist, out var gh, dist, Layers.GhostMask, QueryTriggerInteraction.Collide))
