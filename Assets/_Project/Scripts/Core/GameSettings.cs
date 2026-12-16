@@ -162,7 +162,7 @@ namespace Espectros
         public Color bigBallColor = new Color(1f, 0.45f, 0.1f, 1f);
         [Tooltip("Tamaño del cubo de pintura (m)")]
         public float bucketSize = 0.28f;
-        public Color bucketColor = new Color(0.15f, 0.85f, 1f, 1f);
+        public Color bucketColor = new Color(0.29f, 0.70f, 0.94f, 1f); // el azul de la pintura del modelo del cubo
         [Tooltip("Fantasmas pequeños que suelta el jefe al pasar de fase")]
         public int bossMinionsPerPhase = 2;
         [Tooltip("Además, suelta uno al perder la mitad de la vida de cada fase")]
@@ -373,7 +373,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 16;
+        const int CurrentVersion = 17;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -486,8 +486,8 @@ namespace Espectros
                 flashlightBattery = 30f;
                 batteryDrainByDifficulty = new Vector3(1f, 1f, 1.2f);
             }
-            if (settingsVersion < 16)
-                bucketColor = new Color(0.15f, 0.85f, 1f, 1f); // la pintura del cubo ya no es rosa
+            if (settingsVersion < 17)
+                bucketColor = new Color(0.29f, 0.70f, 0.94f, 1f); // la pintura del cubo, del azul que tiene dentro (antes rosa)
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
         }
