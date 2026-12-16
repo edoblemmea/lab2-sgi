@@ -64,14 +64,14 @@ namespace Espectros
                 var type = queue[0];
                 queue.RemoveAt(0);
                 Spawn(type, cfg.ghostSpeedMultiplier);
-                yield return new WaitForSeconds(cfg.spawnInterval * GameSettings.Instance.SpawnIntervalMultiplier);
+                yield return WaitNext(cfg);
             }
 
             // Los que salen al final: cuando ya no queda ningún otro fantasma vivo
             if (lateQueue.Count > 0)
             {
                 while (alive.Count > 0) yield return null;
-                yield return new WaitForSeconds(2f);
+                yield return new WaitForSeconds(1f);
                 Debug.Log($"[Espectros] Aparecen los últimos fantasmas de la ronda ({lateQueue.Count})");
                 while (lateQueue.Count > 0)
                 {
@@ -79,10 +79,24 @@ namespace Espectros
                     var type = lateQueue[0];
                     lateQueue.RemoveAt(0);
                     Spawn(type, cfg.ghostSpeedMultiplier);
-                    yield return new WaitForSeconds(cfg.spawnInterval * GameSettings.Instance.SpawnIntervalMultiplier);
+                    yield return WaitNext(cfg);
                 }
             }
             routine = null;
+        }
+
+        // Espera entre un fantasma y el siguiente; si no queda ninguno vivo, se acorta (para no estar esperando sin nada que hacer)
+        IEnumerator WaitNext(RoundConfig cfg)
+        {
+            var s = GameSettings.Instance;
+            float wait = cfg.spawnInterval * s.SpawnIntervalMultiplier;
+            float t = 0f;
+            while (t < wait)
+            {
+                if (s.spawnNextWhenEmpty && alive.Count == 0 && t >= s.emptySpawnDelay) yield break;
+                t += Time.deltaTime;
+                yield return null;
+            }
         }
 
         public GhostController Spawn(GhostType type, float speedMultiplier = 1f)

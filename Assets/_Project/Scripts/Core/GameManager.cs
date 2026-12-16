@@ -67,6 +67,7 @@ namespace Espectros
         {
             StarWallet.Reset();
             PaintThrower.ResetUnlock();
+            gameStartTime = Time.time;
             if (health != null) health.ResetHearts();
             if (ScoreManager.Instance != null) ScoreManager.Instance.ResetScore();
             if (BallThrower.Instance != null) BallThrower.Instance.ResetBalls();
@@ -115,6 +116,7 @@ namespace Espectros
                     if (stateTimer >= settings.roundIntroTime)
                     {
                         TimeLeft = CurrentRound.duration * settings.RoundTimeMultiplier;
+                        roundStartTime = Time.time;
                         spawner.StartRound(CurrentRound);
                         SetState(GameState.Playing);
                     }
@@ -145,9 +147,14 @@ namespace Espectros
             }
         }
 
+        float roundStartTime, gameStartTime = -1f;
+
         bool CheckRoundWon()
         {
             if (spawner.RemainingCount > 0) return false;
+            // Duración de cada ronda y de la partida en el log (para ajustar el ritmo con adb logcat)
+            Debug.Log($"[Espectros] Ronda {RoundIndex + 1} superada en {Time.time - roundStartTime:0} s " +
+                      $"(partida: {(gameStartTime >= 0f ? Time.time - gameStartTime : 0f) / 60f:0.0} min)");
             SetState(GameState.RoundWon);
             return true;
         }

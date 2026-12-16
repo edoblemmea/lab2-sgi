@@ -40,12 +40,12 @@ namespace Espectros
 
         [Header("Dificultad (multiplicadores: fácil, normal, difícil)")]
         public Vector3 ghostSpeedByDifficulty = new Vector3(0.65f, 1f, 1.3f);
-        public Vector3 hideTimeByDifficulty = new Vector3(1.6f, 1f, 0.7f);
+        public Vector3 hideTimeByDifficulty = new Vector3(1f, 0.8f, 0.6f);
         public Vector3 roundTimeByDifficulty = new Vector3(1.6f, 1f, 0.8f);
         [Tooltip("Multiplicador del número de fantasmas de cada tipo por ronda (se redondea hacia abajo, mínimo 1)")]
         public Vector3 ghostCountByDifficulty = new Vector3(0.5f, 1f, 1f);
         [Tooltip("Multiplicador del tiempo entre la aparición de un fantasma y el siguiente")]
-        public Vector3 spawnIntervalByDifficulty = new Vector3(1.5f, 1f, 1f);
+        public Vector3 spawnIntervalByDifficulty = new Vector3(0.6f, 0.6f, 0.5f);
         [Tooltip("Multiplicador del daño de la linterna")]
         public Vector3 flashlightDamageByDifficulty = new Vector3(1.75f, 1f, 1f);
         [Tooltip("Multiplicador del gasto de batería de la linterna")]
@@ -65,7 +65,7 @@ namespace Espectros
         [Tooltip("Distancia a la cabeza a la que el fantasma asusta (m)")]
         public float scareDistance = 0.45f;
         [Tooltip("Tiempo escondido antes de asomarse (s, mínimo y máximo)")]
-        public Vector2 hiddenTime = new Vector2(1.5f, 3.5f);
+        public Vector2 hiddenTime = new Vector2(1f, 2.5f);
         [Tooltip("Tiempo que pasa asomado (s)")]
         public float peekDuration = 4f;
         [Tooltip("Tiempo que lo tienes que mirar para que huya (s)")]
@@ -117,6 +117,11 @@ namespace Espectros
         [Tooltip("Separación del charco respecto a la superficie (m)")]
         public float liquidSurfaceOffset = 0.01f;
 
+        [Tooltip("Si no queda ningún fantasma vivo, el siguiente sale enseguida (sin esperar el intervalo de la ronda)")]
+        public bool spawnNextWhenEmpty = true;
+        [Tooltip("Espera antes de que salga el siguiente cuando no queda ninguno vivo (s)")]
+        public float emptySpawnDelay = 0.8f;
+
         [Header("Jefe final")]
         [Tooltip("En la ronda del jefe solo sale el jefe (los demás fantasmas de esa ronda no aparecen)")]
         public bool lastRoundBossOnly = true;
@@ -126,7 +131,7 @@ namespace Espectros
         [Tooltip("Cuánto crece el jefe al pasar a la siguiente fase")]
         public float bossGrowthPerPhase = 1.3f;
         [Tooltip("Vida de cada fase = vida del tipo × este valor")]
-        public float bossPhaseHealthMultiplier = 4f;
+        public float bossPhaseHealthMultiplier = 3f;
         [Tooltip("Diámetro de la pelota grande (m)")]
         public float bigBallSize = 0.25f;
         public Color bigBallColor = new Color(1f, 0.45f, 0.1f, 1f);
@@ -147,8 +152,8 @@ namespace Espectros
         public float redFlashTime = 0.6f;
 
         [Header("Rondas")]
-        public float roundIntroTime = 3f;
-        public float roundWonTime = 4f;
+        public float roundIntroTime = 2f;
+        public float roundWonTime = 2.5f;
 
         [Header("Menú de muñeca")]
         [Tooltip("Producto escalar mínimo entre la normal de la palma y la dirección a la cabeza")]
@@ -306,7 +311,7 @@ namespace Espectros
         [Header("Tutorial")]
         public bool showTutorial = true;
         [Tooltip("Si no se hace el gesto en este tiempo, se pasa al siguiente paso (s)")]
-        public float tutorialStepTimeout = 20f;
+        public float tutorialStepTimeout = 12f;
 
         // ---- Valores derivados de la dificultad ----
         float ByDifficulty(Vector3 v) => difficulty == Difficulty.Easy ? v.x : difficulty == Difficulty.Hard ? v.z : v.y;
@@ -331,7 +336,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 13;
+        const int CurrentVersion = 14;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -427,6 +432,16 @@ namespace Espectros
                 roundTimeByDifficulty.x = 1.6f;
                 // Se empieza en fácil (se puede cambiar en el menú de la muñeca)
                 difficulty = Difficulty.Easy;
+            }
+            if (settingsVersion < 14)
+            {
+                // Partida más corta (de unos 8 a unos 6 minutos): menos esperas entre fantasmas y entre rondas
+                hiddenTime = new Vector2(1f, 2.5f);
+                roundIntroTime = 2f;
+                roundWonTime = 2.5f;
+                tutorialStepTimeout = 12f;
+                hideTimeByDifficulty = new Vector3(1f, 0.8f, 0.6f);
+                spawnIntervalByDifficulty = new Vector3(0.6f, 0.6f, 0.5f);
             }
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
