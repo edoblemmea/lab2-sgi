@@ -30,6 +30,7 @@ namespace Espectros
         void Update()
         {
             var gm = GameManager.Instance;
+            UpdatePrize(gm);
             bool playing = gm != null && gm.IsPlaying;
             if (!playing)
             {
@@ -150,8 +151,70 @@ namespace Espectros
             return h > 0.1f && h < 1.6f;
         }
 
+        // ---------- Premio escondido (al final de la última ronda) ----------
+
+        Star prize;
+        HidingSpot prizeSpot;
+        float nextChime;
+
+        public Star Prize => prize;
+
+        // Lo pone en un escondite detrás o debajo de un mueble que no se vea, en una dirección al azar
+        public bool SpawnPrize()
+        {
+            ClearPrize();
+            if (starPrefab == null) return false;
+            HidingSpot spot = null;
+            var finder = HidingSpotFinder.Instance;
+            if (finder != null)
+            {
+                float a = UnityEngine.Random.value * Mathf.PI * 2f;
+                Vector3 far = PlayerHead.Position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 3f;
+                Func<HidingSpot, bool> ok = s => (s.kind == SpotKind.BehindFurniture || s.kind == SpotKind.UnderTable) && Reachable(s.position);
+                spot = finder.Reserve(this, far, ok, requireHidden: true, allowFallback: false)
+                    ?? finder.Reserve(this, far, ok, requireHidden: false, allowFallback: false);
+            }
+            if (spot == null && !FindSpot(out spot)) return false;
+            prizeSpot = spot;
+            prize = Instantiate(starPrefab);
+            prize.name = "Premio";
+            prize.Place(this, spot, StarKind.Prize);
+            nextChime = Time.time + 1f;
+            Debug.Log($"[Espectros] Premio escondido en {spot.position} ({spot.kind}{(spot.hidden ? ", oculto" : "")})");
+            return true;
+        }
+
+        public void ClearPrize()
+        {
+            if (prize == null) return;
+            if (HidingSpotFinder.Instance != null) HidingSpotFinder.Instance.Release(prizeSpot, this);
+            Destroy(prize.gameObject);
+            prize = null;
+            prizeSpot = null;
+        }
+
+        void UpdatePrize(GameManager gm)
+        {
+            if (prize == null) return;
+            if (gm == null || gm.State != GameState.PrizeHunt) { ClearPrize(); return; }
+            // Suena cada pocos segundos desde donde está (sonido espacial)
+            if (Time.time >= nextChime)
+            {
+                nextChime = Time.time + settings.prizeChimeInterval;
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Star, prize.transform.position, 0.8f, 1.5f);
+            }
+        }
+
         public void Collect(Star star)
         {
+            if (star == prize)
+            {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Star, star.transform.position, 1f, 1.3f);
+                ClearPrize();
+                Rewarded?.Invoke("¡Premio encontrado!");
+                if (GameManager.Instance != null) GameManager.Instance.PrizeFound();
+                return;
+            }
             var kind = star.Kind;
             Remove(star);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayAt(SfxLibrary.Star, star.transform.position, 1f, kind == StarKind.Battery ? 0.8f : 1f);

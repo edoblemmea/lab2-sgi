@@ -129,6 +129,24 @@ namespace Espectros
         [Tooltip("Preferencia por esconderse detrás o debajo de los muebles en vez de en las paredes (m de ventaja)")]
         public float furnitureSpotBonus = 3f;
 
+        [Header("Pantallas de inicio y final, y premio escondido")]
+        [Tooltip("Pantalla con el título al empezar: se empieza con una palmada")]
+        public bool showTitleScreen = true;
+        [Tooltip("Segundos antes de aceptar la palmada en las pantallas de inicio y final (para no saltarlas sin querer)")]
+        public float screenInputDelay = 1.5f;
+        [Tooltip("Al eliminar al último fantasma de la última ronda hay que encontrar un premio escondido para ganar")]
+        public bool finalPrize = true;
+        [Tooltip("Tamaño del premio respecto a una estrella")]
+        public float prizeScale = 2.2f;
+        public Color prizeColor = new Color(0.55f, 1f, 0.6f, 1f);
+        [Tooltip("Cada cuántos segundos suena el premio (sonido espacial: ayuda a encontrarlo)")]
+        public float prizeChimeInterval = 2.5f;
+        [Tooltip("Segundos buscando el premio antes de que el marcador diga hacia dónde está")]
+        public float prizeHintTime = 20f;
+        public int prizePoints = 500;
+        [Tooltip("Fantasmas de más en la primera ronda (del primer tipo de la ronda, después de aplicar la dificultad)")]
+        public int firstRoundExtraGhosts = 1;
+
         [Header("Jefe final")]
         [Tooltip("En la ronda del jefe solo sale el jefe (los demás fantasmas de esa ronda no aparecen)")]
         public bool lastRoundBossOnly = true;
@@ -144,7 +162,15 @@ namespace Espectros
         public Color bigBallColor = new Color(1f, 0.45f, 0.1f, 1f);
         [Tooltip("Tamaño del cubo de pintura (m)")]
         public float bucketSize = 0.28f;
-        public Color bucketColor = new Color(1f, 0.2f, 0.7f, 1f);
+        public Color bucketColor = new Color(0.15f, 0.85f, 1f, 1f);
+        [Tooltip("Fantasmas pequeños que suelta el jefe al pasar de fase")]
+        public int bossMinionsPerPhase = 2;
+        [Tooltip("Además, suelta uno al perder la mitad de la vida de cada fase")]
+        public bool bossMinionAtHalfHealth = true;
+        [Tooltip("Tamaño de los fantasmas pequeños respecto a uno normal")]
+        public float bossMinionScale = 0.55f;
+        [Tooltip("Vida de los fantasmas pequeños respecto a uno normal")]
+        public float bossMinionHealth = 0.5f;
         [Tooltip("Cubo de pintura: tamaño de la gota (× la normal)")]
         public float bucketBlobScale = 3f;
         [Tooltip("Cubo de pintura: radio de la mancha en la habitación (m)")]
@@ -347,7 +373,7 @@ namespace Espectros
 
         // Versión de los valores guardados en la escena. Si se cambian los valores por defecto en el código,
         // se sube CurrentVersion y se añade el cambio en Migrate(): así las escenas ya creadas se actualizan solas.
-        const int CurrentVersion = 15;
+        const int CurrentVersion = 16;
         // Empieza en 0: las escenas guardadas antes de existir este campo lo cargan como 0 y se migran.
         [SerializeField, HideInInspector] int settingsVersion = 0;
 
@@ -460,6 +486,8 @@ namespace Espectros
                 flashlightBattery = 30f;
                 batteryDrainByDifficulty = new Vector3(1f, 1f, 1.2f);
             }
+            if (settingsVersion < 16)
+                bucketColor = new Color(0.15f, 0.85f, 1f, 1f); // la pintura del cubo ya no es rosa
             settingsVersion = CurrentVersion;
             Debug.Log("[Espectros] GameSettings actualizado a la versión " + CurrentVersion);
         }

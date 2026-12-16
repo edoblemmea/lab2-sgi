@@ -99,7 +99,7 @@ namespace Espectros.EditorTools
                         t.font = isTitle ? title : body;
                         t.fontSharedMaterial = isTitle ? title.material : body.material;
                         t.color = isTitle ? StampRed : Ink;
-                        if (isTitle) { t.text = "Espectros"; t.characterSpacing = 0f; }
+                        if (isTitle) { t.text = "Caza de fantasmas"; t.characterSpacing = 0f; }
                         else t.alignment = TextAlignmentOptions.Center;
                         if (t.transform.parent != null && t.transform.parent.name == "Btn_Restart") t.text = "Reiniciar ronda";
                         changed++;
@@ -199,7 +199,7 @@ namespace Espectros.EditorTools
                         t.font = isTitle ? title : body;
                         t.fontSharedMaterial = isTitle ? title.material : body.material;
                         t.color = isTitle ? Ecto : EctoWhite;
-                        if (isTitle) { t.text = "Espectros"; t.characterSpacing = 5f; }
+                        if (isTitle) { t.text = "Caza de fantasmas"; t.characterSpacing = 5f; }
                         else t.alignment = TextAlignmentOptions.Center;
                         if (t.transform.parent != null && t.transform.parent.name == "Btn_Restart") t.text = "Reiniciar ronda";
                         changed++;

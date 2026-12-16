@@ -46,6 +46,10 @@ namespace Espectros
                 if (e.type != null && (!bossOnly || e.type.isBoss))
                     for (int i = 0, n = GameSettings.Instance.GhostCount(e.count); i < n; i++)
                         (e.spawnAfterOthers ? lateQueue : queue).Add(e.type);
+            // Primera ronda: alguno más del primer tipo (en fácil se quedaba con uno solo)
+            var gm = GameManager.Instance;
+            if (gm != null && gm.RoundIndex == 0 && cfg.ghosts.Count > 0 && cfg.ghosts[0].type != null && !bossOnly)
+                for (int i = 0; i < GameSettings.Instance.firstRoundExtraGhosts; i++) queue.Add(cfg.ghosts[0].type);
             Debug.Log($"[Espectros] Ronda con {queue.Count + lateQueue.Count} fantasmas (dificultad {GameSettings.Instance.difficulty})");
             // Mezclar el orden de los tipos
             for (int i = queue.Count - 1; i > 0; i--)

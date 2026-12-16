@@ -42,15 +42,23 @@ namespace Espectros
         {
             string msg = s switch
             {
+                GameState.Title => "Caza de\nfantasmas",
                 GameState.RoundIntro => $"Ronda {gm.RoundIndex + 1}",
                 GameState.Enraged => "¡FURIA!",
                 GameState.RoundWon => "¡Ronda superada!",
-                GameState.GameOver => $"GAME OVER\n<size=50%>{Score} puntos</size>",
-                GameState.Victory => $"¡Victoria!\n<size=50%>{Score} puntos</size>",
+                GameState.PrizeHunt => "¡Busca el premio\nescondido!",
+                GameState.GameOver => "Game over",
+                GameState.Victory => "¡Victoria!",
                 _ => null,
             };
-            if (msg == null) return;
-            Show(msg, s == GameState.GameOver || s == GameState.Victory ? float.MaxValue : 2.5f);
+            bool persistent = s == GameState.Title || s == GameState.GameOver || s == GameState.Victory;
+            if (msg == null)
+            {
+                // Al salir de una pantalla (inicio o final) se quita su título
+                if (messageUntil == float.MaxValue && messageText != null) { messageText.text = ""; messageUntil = 0f; }
+                return;
+            }
+            Show(msg, persistent ? float.MaxValue : s == GameState.PrizeHunt ? 3.5f : 2.5f);
         }
 
         int Score => ScoreManager.Instance != null ? ScoreManager.Instance.Score : 0;
@@ -81,6 +89,11 @@ namespace Espectros
                 statusText.text = Panel($"<color={Accent}>TUTORIAL</color>");
                 return;
             }
+            if (ScreenText(out string screen))
+            {
+                statusText.text = screen;
+                return;
+            }
 
             int t = Mathf.CeilToInt(Mathf.Max(0f, gm.TimeLeft));
             string time = gm.IsEnraged ? "<color=#ff4a5a>¡FURIA!</color>"
@@ -105,6 +118,58 @@ namespace Espectros
             string bottom = $"<size=72%>{Item("FANTASMAS", ghosts.ToString())}{Sep}<color={Label}>LINTERNA</color> {Bar(bat)}{Sep}{ballText}" +
                             $"{Sep}{Item("ESTRELLAS", StarWallet.Stars.ToString())}{Sep}<color={Label}>SONAR</color> {sonarText}</size>";
             statusText.text = Panel(top) + "\n" + Panel(bottom);
+        }
+
+        // ---- Pantallas de inicio, final y búsqueda del premio (debajo del título grande de messageText) ----
+
+        bool ScreenText(out string text)
+        {
+            text = null;
+            string clap = gm.AcceptsStartGesture
+                ? $"Da una <color={Accent}>PALMADA</color> para {(gm.State == GameState.Title ? "empezar" : "jugar otra vez")}"
+                : $"<color={Label}>...</color>";
+            switch (gm.State)
+            {
+                case GameState.WaitingScene:
+                    text = Panel($"<color={Label}>Cargando la habitación...</color>");
+                    return true;
+
+                case GameState.Title:
+                    text = Panel($"<size=72%><color={Label}>Los fantasmas se esconden en tu habitación. Encuéntralos y elimínalos con las manos.</color></size>")
+                         + "\n" + Panel(clap);
+                    return true;
+
+                case GameState.GameOver:
+                case GameState.Victory:
+                    int d = Mathf.RoundToInt(gm.GameDuration);
+                    string stats = $"<color=#ffd86b>{Score}</color> <color={Label}>PTS</color>{Sep}{Item("RONDAS", $"{gm.RoundsCleared}/{gm.RoundCount}")}" +
+                                   $"{Sep}{Item("ESTRELLAS", StarWallet.Stars.ToString())}{Sep}{Item("TIEMPO", $"{d / 60}:{d % 60:00}")}";
+                    text = Panel(stats) + "\n" + Panel(clap);
+                    return true;
+
+                case GameState.PrizeHunt:
+                    int t = Mathf.FloorToInt(gm.StateTime);
+                    string line = $"<color={Accent}>¡BUSCA EL PREMIO!</color>{Sep}{t / 60}:{t % 60:00}{Sep}<color={Label}>Escucha: suena donde está</color>";
+                    var prize = StarSpawner.Instance != null ? StarSpawner.Instance.Prize : null;
+                    string hint = "";
+                    if (prize != null && gm.StateTime >= GameSettings.Instance.prizeHintTime)
+                        hint = "\n" + Panel($"<size=72%>{Item("PISTA", PrizeHint(prize.transform.position))}</size>");
+                    text = Panel(line) + hint;
+                    return true;
+            }
+            return false;
+        }
+
+        // Hacia dónde está el premio respecto a la cabeza y a qué distancia
+        static string PrizeHint(Vector3 p)
+        {
+            Vector3 to = Vector3.ProjectOnPlane(p - PlayerHead.Position, Vector3.up);
+            Vector3 fwd = Vector3.ProjectOnPlane(PlayerHead.Forward, Vector3.up);
+            float angle = Vector3.SignedAngle(fwd, to, Vector3.up);
+            string dir = Mathf.Abs(angle) < 35f ? "delante de ti" : Mathf.Abs(angle) > 130f ? "detrás de ti"
+                       : angle > 0f ? "a tu derecha" : "a tu izquierda";
+            string height = p.y < PlayerHead.Position.y - 1.1f ? ", cerca del suelo" : "";
+            return $"está {dir}{height}, a {to.magnitude:0.0} m";
         }
 
         // ---- Estilo del marcador ----

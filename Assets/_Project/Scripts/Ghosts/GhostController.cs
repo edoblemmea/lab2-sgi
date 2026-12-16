@@ -414,6 +414,14 @@ namespace Espectros
         void Damage(float amount)
         {
             Health -= amount;
+            // El jefe suelta un fantasma pequeño a mitad de cada fase
+            if (IsBoss && settings.bossByPhases && settings.bossMinionAtHalfHealth && !halfMinionDone && Health > 0f
+                && Health <= BossPhaseHealth(phaseType) * 0.5f)
+            {
+                halfMinionDone = true;
+                SpawnMinions(1, Kind);
+                if (ScoreManager.Instance != null) ScoreManager.Instance.Announce("¡El jefe suelta un fantasma pequeño!");
+            }
             if (Health > 0f) return;
             if (IsBoss && settings.bossByPhases && Type.bossPhases != null && bossPhase < Type.bossPhases.Length - 1) BossNextPhase();
             else if (IsBoss && !settings.bossByPhases && bossSegmentsLeft > 1) BossSplit();
@@ -485,6 +493,9 @@ namespace Espectros
         // Jefe por fases: al derrotar una, crece y pasa al siguiente tipo (linterna → pelota grande → cubo de pintura y linterna)
         void BossNextPhase()
         {
+            var beaten = phaseType;
+            halfMinionDone = false;
+            SpawnMinions(settings.bossMinionsPerPhase, beaten);
             bossPhase++;
             phaseType = Type.bossPhases[bossPhase];
             Health = BossPhaseHealth(phaseType);
@@ -502,6 +513,29 @@ namespace Espectros
             if (ScoreManager.Instance != null) ScoreManager.Instance.Announce(msg);
             Debug.Log($"[Espectros] Jefe: fase {bossPhase + 1}/{Type.bossPhases.Length} ({phaseType.displayName}), escala {transform.localScale.x:0.00}");
             SetState(GhostState.Fleeing);
+        }
+
+        bool halfMinionDone;
+
+        // Fantasmas pequeños que salen del jefe según se le va venciendo. Nunca invisibles: sin pintura no se podrían matar
+        void SpawnMinions(int n, GhostType t)
+        {
+            if (GhostSpawner.Instance == null || n <= 0 || t == null) return;
+            if (t.weakness == GhostWeakness.PaintThenFlashlight && Type.bossPhases != null && Type.bossPhases.Length > 0) t = Type.bossPhases[0];
+            for (int i = 0; i < n; i++)
+            {
+                float a = (i + UnityEngine.Random.value * 0.5f) * Mathf.PI * 2f / n;
+                Vector3 off = new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 0.6f;
+                var m = GhostSpawner.Instance.SpawnAt(t, transform.position, transform.position + off, speedMultiplier);
+                if (m != null) m.MakeMinion(settings.bossMinionScale, settings.bossMinionHealth);
+            }
+            Debug.Log($"[Espectros] Jefe: suelta {n} fantasmas pequeños ({t.displayName})");
+        }
+
+        public void MakeMinion(float scale, float healthMultiplier)
+        {
+            transform.localScale *= scale;
+            Health *= healthMultiplier;
         }
 
         void BossSplit()

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Espectros
 {
-    public enum StarKind { Gold, Battery }
+    public enum StarKind { Gold, Battery, Prize }
 
     // Estrella escondida en un punto oculto de la habitación (detrás o debajo de un mueble).
     // Dorada (cuenta para el corazón extra) o azul (recarga la linterna).
@@ -20,7 +20,8 @@ namespace Espectros
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         MaterialPropertyBlock mpb;
         StarSpawner spawner;
-        Vector3 basePos;
+        Vector3 basePos, baseScale;
+        bool scaleSaved;
         float phase;
 
         public void Place(StarSpawner owner, HidingSpot spot, StarKind kind = StarKind.Gold)
@@ -30,10 +31,13 @@ namespace Espectros
             Kind = kind;
             // Dorada o azul (batería), con el mismo material
             if (mpb == null) mpb = new MaterialPropertyBlock();
-            Color c = kind == StarKind.Battery ? BatteryColor : GoldColor;
+            Color c = kind == StarKind.Battery ? BatteryColor : kind == StarKind.Prize ? GameSettings.Instance.prizeColor : GoldColor;
             mpb.SetColor(ColorId, c);
             mpb.SetColor(BaseColorId, c);
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(mpb);
+            // El premio es más grande (se guarda la escala del prefab la primera vez)
+            if (!scaleSaved) { baseScale = transform.localScale; scaleSaved = true; }
+            transform.localScale = baseScale * (kind == StarKind.Prize ? GameSettings.Instance.prizeScale : 1f);
             basePos = spot.position;
             transform.position = basePos;
             phase = Random.value * 10f;
@@ -52,6 +56,7 @@ namespace Espectros
         bool IsTouched()
         {
             var s = GameSettings.Instance;
+            float dist = s.starPickupDistance * (Kind == StarKind.Prize ? 2f : 1f);
             var tracker = HandTracker.Instance;
             bool anyHand = false;
             if (tracker != null)
@@ -60,10 +65,10 @@ namespace Espectros
                 {
                     if (!tracker.IsTracked(side)) continue;
                     anyHand = true;
-                    if ((tracker.PalmPose(side).position - transform.position).sqrMagnitude < s.starPickupDistance * s.starPickupDistance)
+                    if ((tracker.PalmPose(side).position - transform.position).sqrMagnitude < dist * dist)
                         return true;
                     if (tracker.TryGetJointPose(side, UnityEngine.XR.Hands.XRHandJointID.IndexTip, out var tip)
-                        && (tip.position - transform.position).sqrMagnitude < s.starPickupDistance * s.starPickupDistance)
+                        && (tip.position - transform.position).sqrMagnitude < dist * dist)
                         return true;
                 }
             }

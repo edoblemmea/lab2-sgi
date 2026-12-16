@@ -4,10 +4,12 @@ using UnityEngine;
 
 namespace Espectros
 {
-    public enum GameState { WaitingScene, Tutorial, RoundIntro, Playing, Enraged, RoundWon, GameOver, Victory }
+    public enum GameState { WaitingScene, Tutorial, RoundIntro, Playing, Enraged, RoundWon, GameOver, Victory, Title, PrizeHunt }
 
     // Rondas, temporizador, corazones y modo furia.
-    // WaitingScene -> (Tutorial) -> RoundIntro -> Playing -> (Enraged) -> RoundWon -> ... -> Victory / GameOver
+    // WaitingScene -> (Title) -> (Tutorial) -> RoundIntro -> Playing -> (Enraged) -> RoundWon -> ...
+    //   -> (PrizeHunt: buscar el premio escondido) -> Victory / GameOver
+    // En las pantallas de inicio y final se empieza (o se vuelve a jugar) con una palmada.
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
@@ -25,6 +27,13 @@ namespace Espectros
         public RoundConfig CurrentRound => rounds.Count > 0 ? rounds[Mathf.Clamp(RoundIndex, 0, rounds.Count - 1)] : null;
 
         public event Action<GameState> StateChanged;
+
+        // Para la pantalla final
+        public float GameDuration { get; private set; }
+        public int RoundsCleared { get; private set; }
+        public float StateTime => stateTimer;
+        public bool AcceptsStartGesture => (State == GameState.Title || State == GameState.GameOver || State == GameState.Victory)
+                                           && stateTimer >= (settings != null ? settings.screenInputDelay : 1.5f);
 
         GameSettings settings;
         float stateTimer;
@@ -50,16 +59,53 @@ namespace Espectros
                 rounds.Add(r);
             }
 
+            // La palmada empieza la partida en las pantallas de inicio y final (en el editor, la tecla C del sonar)
+            router = FindAnyObjectByType<HandGestureRouter>();
+            if (router != null) router.Clapped += OnStartGesture;
+            if (Sonar.Instance != null) Sonar.Instance.Fired += OnStartGesture;
+
             if (SceneReady.IsReady) OnSceneReady(); else SceneReady.OnSceneReady += OnSceneReady;
+        }
+
+        HandGestureRouter router;
+
+        void OnStartGesture()
+        {
+            if (!AcceptsStartGesture) return;
+            Debug.Log($"[Espectros] Palmada en la pantalla {State}: empieza la partida");
+            StartGame();
+        }
+
+        // Lo llama StarSpawner al recoger el premio escondido
+        public void PrizeFound()
+        {
+            if (State != GameState.PrizeHunt) return;
+            Debug.Log($"[Espectros] Premio encontrado en {stateTimer:0} s");
+            if (ScoreManager.Instance != null) ScoreManager.Instance.Add(settings.prizePoints);
+            EndGame(GameState.Victory);
+        }
+
+        void EndGame(GameState s)
+        {
+            GameDuration = gameStartTime >= 0f ? Time.time - gameStartTime : 0f;
+            RoundsCleared = s == GameState.Victory ? rounds.Count : RoundIndex;
+            if (StarSpawner.Instance != null) StarSpawner.Instance.ClearPrize();
+            SetState(s);
         }
 
         void OnDestroy()
         {
             SceneReady.OnSceneReady -= OnSceneReady;
             if (health != null) health.Died -= OnPlayerDied;
+            if (router != null) router.Clapped -= OnStartGesture;
+            if (Sonar.Instance != null) Sonar.Instance.Fired -= OnStartGesture;
         }
 
-        void OnSceneReady() => StartGame();
+        void OnSceneReady()
+        {
+            if (settings.showTitleScreen) SetState(GameState.Title);
+            else StartGame();
+        }
 
         // ---------- Control (lo usa también el menú de muñeca) ----------
 
@@ -99,6 +145,7 @@ namespace Espectros
             }
             RoundIndex = Mathf.Clamp(index, 0, rounds.Count - 1);
             spawner.Clear();
+            if (StarSpawner.Instance != null) StarSpawner.Instance.ClearPrize();
             if (SurfaceLiquid.Instance != null) SurfaceLiquid.Instance.ClearAll();
             if (BallThrower.Instance != null) BallThrower.Instance.RefillToStart();
             SetState(GameState.RoundIntro);
@@ -141,7 +188,7 @@ namespace Espectros
                     if (stateTimer >= settings.roundWonTime)
                     {
                         if (RoundIndex + 1 < rounds.Count) StartRound(RoundIndex + 1);
-                        else SetState(GameState.Victory);
+                        else EndGame(GameState.Victory);
                     }
                     break;
             }
@@ -155,6 +202,12 @@ namespace Espectros
             // Duración de cada ronda y de la partida en el log (para ajustar el ritmo con adb logcat)
             Debug.Log($"[Espectros] Ronda {RoundIndex + 1} superada en {Time.time - roundStartTime:0} s " +
                       $"(partida: {(gameStartTime >= 0f ? Time.time - gameStartTime : 0f) / 60f:0.0} min)");
+            // Última ronda: para ganar hay que encontrar el premio escondido
+            if (RoundIndex == rounds.Count - 1 && settings.finalPrize && StarSpawner.Instance != null && StarSpawner.Instance.SpawnPrize())
+            {
+                SetState(GameState.PrizeHunt);
+                return true;
+            }
             SetState(GameState.RoundWon);
             return true;
         }
@@ -162,7 +215,7 @@ namespace Espectros
         void OnPlayerDied()
         {
             spawner.Clear();
-            SetState(GameState.GameOver);
+            EndGame(GameState.GameOver);
         }
 
         void SetState(GameState s)

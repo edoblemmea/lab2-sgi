@@ -325,7 +325,7 @@ namespace Espectros.EditorTools
             bgImg.color = new Color(0.08f, 0.1f, 0.14f, 0.9f);
 
             var title = NewUI("Title", panel.transform, new Vector2(0f, 85f), new Vector2(200f, 30f)).AddComponent<TextMeshProUGUI>();
-            title.text = "Espectros";
+            title.text = "Caza de fantasmas";
             title.fontSize = 20;
             title.alignment = TextAlignmentOptions.Center;
 

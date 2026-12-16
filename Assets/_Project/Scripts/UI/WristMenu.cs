@@ -71,9 +71,11 @@ namespace Espectros
             var title = panel.transform.Find("Title");
             if (title != null && title.TryGetComponent<TMP_Text>(out var tt))
             {
-                tt.text = "ESPECTROS";
+                tt.text = "CAZA DE FANTASMAS";
                 tt.color = Ecto;
-                tt.characterSpacing = 6f;
+                tt.characterSpacing = 2f;
+                // El nombre es más largo que antes: que se encoja si no cabe
+                if (!tt.enableAutoSizing) { tt.fontSizeMax = tt.fontSize; tt.fontSizeMin = tt.fontSize * 0.4f; tt.enableAutoSizing = true; }
             }
             foreach (var b in new[] { ammoButton, restartButton, difficultyButton, debugButton })
             {
